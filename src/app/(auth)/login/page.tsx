@@ -110,7 +110,7 @@ export default function LoginPage() {
         </div>
         <div className="max-w-2xl xl:max-w-3xl">
           <p className="mb-5 text-xs uppercase tracking-[0.36em] text-[#d8b477]/70">JOHIA BANKERS - WORSHIP TEAM</p>
-          <h1 className="font-display text-3xl leading-[1.15] tracking-[-0.02em] text-[#f6ead6] xl:text-4xl 2xl:text-5xl">
+          <h1 className="font-display text-6xl leading-[0.95] tracking-[-0.04em] text-[#f6ead6] xl:text-8xl">
             <span className="block">Whatever you do, work at it</span>{' '}
             <span className="block">with all your heart,</span>{' '}
             <span className="block text-[#d8b477]">as working for the Lord.</span>
