@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   BarChart3,
   CalendarDays,
   CalendarPlus2,
-  Church,
   Clock3,
   LayoutDashboard,
   LogOut,
@@ -18,7 +17,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { getSupabaseClient } from '@/lib/supabase/client';
+import { ChurchLogo } from '@/components/ui/church-logo';
+import { useSessionUser } from '@/contexts/session-context';
 import { signOutLocal } from '@/lib/auth/sign-out';
 
 const navigationGroups = [
@@ -44,29 +44,18 @@ const navigationGroups = [
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const user = useSessionUser();
   const [signingOut, setSigningOut] = useState(false);
-  const [isStaff, setIsStaff] = useState(true);
-  const [profile, setProfile] = useState({ name: 'Loadingâ€¦', role: 'Loading' });
 
-  useEffect(() => {
-    void getSupabaseClient().auth.getSession().then(async ({ data }) => {
-      if (!data.session) {
-        setProfile({ name: 'Your account', role: 'Member' });
-        return;
-      }
-      const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${data.session.access_token}` } });
-      if (response.ok) {
-        const result = await response.json() as { user?: { full_name?: string; member_name?: string | null; role?: string } };
-        const role = result.user?.role ?? 'member';
-        const roleLabel = role === 'admin' ? 'Administrator' : role === 'coordinator' ? 'Coordinator' : 'Member';
-        setIsStaff(role !== 'member');
-        setProfile({
-          name: result.user?.member_name || result.user?.full_name || 'Your account',
-          role: roleLabel,
-        });
-      }
-    });
-  }, []);
+  // The guard is advisory only; routes and RPCs still authorize staff actions.
+  // An unresolved session falls back to the member-safe view.
+  const isStaff = user?.role === 'admin' || user?.role === 'coordinator';
+  const profileName = user?.member_name || user?.full_name || 'Your account';
+  const profileRole = user?.role === 'admin'
+    ? 'Administrator'
+    : user?.role === 'coordinator'
+      ? 'Coordinator'
+      : 'Member';
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -83,7 +72,7 @@ export function Sidebar() {
     <aside className="flex h-full w-[280px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-4 py-5">
         <Link href="/dashboard" className="mb-8 flex items-center gap-3 px-2">
           <span className="sidebar-brand-mark flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sidebar-logo">
-            <Church className="size-5" />
+            <ChurchLogo alt="" className="size-6" />
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold tracking-tight text-sidebar-foreground">JOHIA Bankers</span>
@@ -167,11 +156,11 @@ export function Sidebar() {
           </Link> : null}
           <div className="flex items-center gap-3 rounded-xl bg-sidebar-accent/60 p-3">
             <div className="flex size-9 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-              {profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'}
+              {profileName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-sidebar-foreground">{profile.name}</p>
-              <p className="text-xs text-muted-foreground">{profile.role}</p>
+              <p className="truncate text-sm font-medium text-sidebar-foreground">{profileName}</p>
+              <p className="text-xs text-muted-foreground">{profileRole}</p>
             </div>
           </div>
           <Button
