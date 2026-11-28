@@ -7,7 +7,6 @@ import {
   BarChart3,
   CalendarDays,
   CalendarPlus2,
-  Church,
   Clock3,
   LayoutDashboard,
   LogOut,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { ChurchLogo } from '@/components/ui/church-logo';
 import { useSessionUser } from '@/contexts/session-context';
 import { signOutLocal } from '@/lib/auth/sign-out';
 
@@ -72,7 +72,7 @@ export function Sidebar() {
     <aside className="flex h-full w-[280px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-4 py-5">
         <Link href="/dashboard" className="mb-8 flex items-center gap-3 px-2">
           <span className="sidebar-brand-mark flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sidebar-logo">
-            <Church className="size-5" />
+            <ChurchLogo alt="" className="size-5" />
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold tracking-tight text-sidebar-foreground">JOHIA Bankers</span>
