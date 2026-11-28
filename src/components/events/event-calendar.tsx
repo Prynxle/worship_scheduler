@@ -1,7 +1,7 @@
 ﻿'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -60,6 +60,10 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
   const [meridiem, setMeridiem] = useState<'AM' | 'PM'>('PM');
   const [error, setError] = useState<string | null>(null);
   const eventsRequest = useRef(0);
+  const realtimeReloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Typing stays controlled and immediate; only the derived event list is
+  // deferred, so no timer delays what the coordinator sees in the input.
+  const deferredSearch = useDeferredValue(search);
 
   const loadEvents = useCallback(async () => {
     const requestId = ++eventsRequest.current;
@@ -90,9 +94,21 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
     const supabase = getSupabaseClient();
     const channel = supabase
       .channel('events-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => void loadEvents())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => {
+        // The realtime payload is intentionally ignored: this pass has no
+        // verified shape or tenant identity for a direct state patch. Coalesce
+        // bursts into one reload through the tenant-scoped /api/events path so
+        // eventsRequest continues to reject stale responses.
+        if (realtimeReloadTimer.current !== null) clearTimeout(realtimeReloadTimer.current);
+        realtimeReloadTimer.current = setTimeout(() => {
+          realtimeReloadTimer.current = null;
+          void loadEvents();
+        }, 200);
+      })
       .subscribe();
     return () => {
+      if (realtimeReloadTimer.current !== null) clearTimeout(realtimeReloadTimer.current);
+      realtimeReloadTimer.current = null;
       void supabase.removeChannel(channel);
     };
   }, [loadEvents]);
@@ -100,9 +116,9 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
   const visibleEvents = useMemo(
     () =>
       events.filter(
-        (event) => event.title.toLowerCase().includes(search.toLowerCase())
+        (event) => event.title.toLowerCase().includes(deferredSearch.toLowerCase())
       ),
-    [events, search]
+    [events, deferredSearch]
   );
 
   const selectedEvents = visibleEvents.filter((event) => event.date === selectedDate);

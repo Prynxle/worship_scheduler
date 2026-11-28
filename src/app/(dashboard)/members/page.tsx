@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { MemberCard } from '@/components/members/member-card';
 import { MemberDialog } from '@/components/members/member-dialog';
 import { MemberFilters, type MemberFilterOption } from '@/components/members/member-filters';
@@ -20,6 +20,9 @@ async function getAuthHeaders() {
 
 export default function MembersPage() {
   const [searchQuery, setSearchQuery] = useState('');
+  // The input remains controlled; only the filtered roster and its match count
+  // use the deferred value, so both stay in sync without delaying keystrokes.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [activeTab, setActiveTab] = useState('all');
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,7 +106,7 @@ export default function MembersPage() {
   function handleAddMemberClick() {}
 
   const filters = {
-    searchQuery,
+    searchQuery: deferredSearchQuery,
     status: activeTab,
     roleIds: selectedRoleIds,
     instrumentIds: selectedInstrumentIds,

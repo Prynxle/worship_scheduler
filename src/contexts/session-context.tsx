@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { AppRole } from '@/lib/auth/server';
 
 /**
@@ -27,7 +27,10 @@ interface SessionContextValue {
 const SessionContext = createContext<SessionContextValue>({ user: null });
 
 export function SessionProvider({ user, children }: { user: SessionUser | null; children: ReactNode }) {
-  return <SessionContext.Provider value={{ user }}>{children}</SessionContext.Provider>;
+  // Keep the value reference stable so context consumers do not re-render on
+  // every parent render while the resolved session is unchanged.
+  const value = useMemo(() => ({ user }), [user]);
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
 /** Null until the session check resolves. Consumers sit behind `SessionGuard`. */

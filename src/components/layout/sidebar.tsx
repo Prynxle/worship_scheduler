@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   BarChart3,
   CalendarDays,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { getSupabaseClient } from '@/lib/supabase/client';
+import { useSessionUser } from '@/contexts/session-context';
 import { signOutLocal } from '@/lib/auth/sign-out';
 
 const navigationGroups = [
@@ -44,29 +44,18 @@ const navigationGroups = [
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const user = useSessionUser();
   const [signingOut, setSigningOut] = useState(false);
-  const [isStaff, setIsStaff] = useState(true);
-  const [profile, setProfile] = useState({ name: 'Loadingâ€¦', role: 'Loading' });
 
-  useEffect(() => {
-    void getSupabaseClient().auth.getSession().then(async ({ data }) => {
-      if (!data.session) {
-        setProfile({ name: 'Your account', role: 'Member' });
-        return;
-      }
-      const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${data.session.access_token}` } });
-      if (response.ok) {
-        const result = await response.json() as { user?: { full_name?: string; member_name?: string | null; role?: string } };
-        const role = result.user?.role ?? 'member';
-        const roleLabel = role === 'admin' ? 'Administrator' : role === 'coordinator' ? 'Coordinator' : 'Member';
-        setIsStaff(role !== 'member');
-        setProfile({
-          name: result.user?.member_name || result.user?.full_name || 'Your account',
-          role: roleLabel,
-        });
-      }
-    });
-  }, []);
+  // The guard is advisory only; routes and RPCs still authorize staff actions.
+  // An unresolved session falls back to the member-safe view.
+  const isStaff = user?.role === 'admin' || user?.role === 'coordinator';
+  const profileName = user?.member_name || user?.full_name || 'Your account';
+  const profileRole = user?.role === 'admin'
+    ? 'Administrator'
+    : user?.role === 'coordinator'
+      ? 'Coordinator'
+      : 'Member';
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -167,11 +156,11 @@ export function Sidebar() {
           </Link> : null}
           <div className="flex items-center gap-3 rounded-xl bg-sidebar-accent/60 p-3">
             <div className="flex size-9 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-              {profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'}
+              {profileName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-sidebar-foreground">{profile.name}</p>
-              <p className="text-xs text-muted-foreground">{profile.role}</p>
+              <p className="truncate text-sm font-medium text-sidebar-foreground">{profileName}</p>
+              <p className="text-xs text-muted-foreground">{profileRole}</p>
             </div>
           </div>
           <Button
