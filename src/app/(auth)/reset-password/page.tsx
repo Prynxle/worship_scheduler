@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Church } from 'lucide-react';
+import { ChurchLogo } from '@/components/ui/church-logo';
 
 export default function ResetPasswordPage() {
   return (
@@ -14,7 +14,7 @@ export default function ResetPasswordPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15">
-            <Church className="h-6 w-6 text-primary" />
+            <ChurchLogo className="h-8 w-8" />
           </div>
           <CardTitle className="text-2xl">Reset password</CardTitle>
           <CardDescription>Enter your email to receive a reset link</CardDescription>

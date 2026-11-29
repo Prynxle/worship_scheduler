@@ -13,6 +13,7 @@ import { getSupabaseClient } from '@/lib/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/loading-skeleton';
+import { useSessionUser } from '@/contexts/session-context';
 
 type StaffMember = { id: string; full_name: string };
 type ReadinessMember = StaffMember & { status: 'missing' | 'submitted' | 'approved' | 'revision_required'; submission_id?: string; revision_note?: string | null };
@@ -34,7 +35,6 @@ export default function AvailabilityPage() {
   const [revisionNote, setRevisionNote] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [reviewingAvailabilityId, setReviewingAvailabilityId] = useState<string | null>(null);
-  const [isStaff, setIsStaff] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [resetNote, setResetNote] = useState('');
@@ -66,17 +66,10 @@ export default function AvailabilityPage() {
   // Client-side gate only, so the destructive control is not offered to a
   // member. The authority is the route: POST /api/availability/reset is
   // requireStaff and the RPC re-verifies role IN ('admin','coordinator') AND
-  // is_active AND church_id inside the transaction.
-  useEffect(() => {
-    void (async () => {
-      const headers = await getAuthHeaders();
-      if (!headers) return;
-      const response = await fetch('/api/auth/me', { headers });
-      if (!response.ok) return;
-      const result = await response.json() as { user?: { role?: string } };
-      setIsStaff(result.user?.role === 'admin' || result.user?.role === 'coordinator');
-    })();
-  }, []);
+  // is_active AND church_id inside the transaction. The role now comes from
+  // SessionGuard's resolved context instead of a second identity request.
+  const sessionUser = useSessionUser();
+  const isStaff = sessionUser?.role === 'admin' || sessionUser?.role === 'coordinator';
 
   useEffect(() => {
     async function loadMembers() {

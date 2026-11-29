@@ -64,6 +64,9 @@ export default function MemberPage() {
     let active = true;
     void getSupabaseClient().auth.getSession().then(async ({ data }) => {
       if (!data.session) { router.replace('/login'); return; }
+      // Justified profile lookup: SessionGuard already resolved identity, but
+      // /api/auth/me is the only tenant-scoped source of ministryRoles and
+      // instruments needed by MemberProfileCard. Keep this single request.
       const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${data.session.access_token}` } });
       if (!response.ok) { router.replace('/dashboard'); return; }
       const result = await response.json() as {

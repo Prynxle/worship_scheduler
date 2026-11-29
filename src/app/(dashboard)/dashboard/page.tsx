@@ -2,41 +2,23 @@
 
 import Link from 'next/link';
 import { ArrowUpRight, CalendarDays, Plus, Sparkles, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useSessionUser } from '@/contexts/session-context';
 import { cn } from '@/lib/utils';
-import { getSupabaseClient } from '@/lib/supabase/client';
 
 export default function DashboardPage() {
-  const [greeting, setGreeting] = useState('Welcome to your ministry overview');
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const session = (await getSupabaseClient().auth.getSession()).data.session;
-        if (!session) return;
-
-        const response = await fetch('/api/auth/me', {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        if (!response.ok) return;
-
-        const result = await response.json() as { user?: { full_name?: string; role?: string } };
-        if (cancelled || result.user?.role !== 'coordinator') return;
-
-        const firstName = result.user.full_name?.trim().split(/\s+/)[0]?.toLowerCase();
-        if (firstName === 'zedrick') setGreeting('Welcome back, Music Director Zedrick');
-        if (firstName === 'marilyn') setGreeting('Welcome back, Worship Team Leader Marilyn');
-      } catch {
-        // Keep the generic overview greeting if authentication lookup fails.
-      }
-    })();
-
-    return () => { cancelled = true; };
-  }, []);
+  // SessionGuard already resolved the authenticated account. The greeting is a
+  // pure derivation from that context, so the dashboard adds no identity fetch.
+  const user = useSessionUser();
+  const firstName = user?.role === 'coordinator'
+    ? user.full_name?.trim().split(/\s+/)[0]?.toLowerCase()
+    : undefined;
+  const greeting = firstName === 'zedrick'
+    ? 'Welcome back, Music Director Zedrick'
+    : firstName === 'marilyn'
+      ? 'Welcome back, Worship Team Leader Marilyn'
+      : 'Welcome to your ministry overview';
 
   return (
     <div className="flex flex-col gap-8">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ScheduleCard } from '@/components/schedule/schedule-card';
 import { ScheduleLineupEditor, EditableAssignment } from '@/components/schedule/schedule-lineup-editor';
@@ -107,6 +107,7 @@ export default function SchedulePage() {
   const [selectedDate, setSelectedDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [workingAction, setWorkingAction] = useState<'generate' | 'validate' | 'publish' | 'revision' | null>(null);
@@ -178,12 +179,12 @@ export default function SchedulePage() {
 
   const filteredSchedules = useMemo(() => schedules.filter((service) => {
     const matchesStatus = statusFilter === 'all' || service.status === statusFilter;
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     const matchesSearch = !query || service.leader_name.toLowerCase().includes(query)
       || service.backup_singers.some((member) => member.name.toLowerCase().includes(query))
       || service.instrumentalists.some((player) => player.name.toLowerCase().includes(query));
     return matchesStatus && matchesSearch;
-  }), [schedules, statusFilter, search]);
+  }), [schedules, statusFilter, deferredSearch]);
 
   const selectedService = schedules.find((item) => item.date === selectedDate);
   const editingService = schedules.find((item) => item.id === editingId);
