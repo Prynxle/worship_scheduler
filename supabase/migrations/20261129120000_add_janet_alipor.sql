@@ -31,31 +31,41 @@ BEGIN
     pg_catalog.hashtextextended('johia:issue-149:janet-alipor:20261129120000', 0));
 
   -- Resolve the tenant and the exact configuration rows from preflight.
-  SELECT count(*), min(id) INTO v_count, v_church_id
+  -- Postgres here lacks a UUID-min aggregate; count plus INTO STRICT preserves exactly one.
+  SELECT count(*) INTO v_count
   FROM public.churches
   WHERE name = c_church_name;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Issue 149 aborted: expected exactly one % church, found %', c_church_name, v_count;
   END IF;
+  SELECT id INTO STRICT v_church_id
+  FROM public.churches
+  WHERE name = c_church_name;
   IF v_church_id <> c_church_id THEN
     RAISE EXCEPTION 'Issue 149 aborted: % church id % does not match the reviewed tenant %', c_church_name, v_church_id, c_church_id;
   END IF;
 
-  SELECT count(*), min(id) INTO v_count, v_department_id
+  SELECT count(*) INTO v_count
   FROM public.departments
   WHERE church_id = v_church_id AND name = 'Worship';
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Issue 149 aborted: expected exactly one Worship department, found %', v_count;
   END IF;
+  SELECT id INTO STRICT v_department_id
+  FROM public.departments
+  WHERE church_id = v_church_id AND name = 'Worship';
 
-  SELECT count(*), min(id) INTO v_count, v_ministry_id
+  SELECT count(*) INTO v_count
   FROM public.ministries
   WHERE church_id = v_church_id AND name = 'Worship Team' AND is_active = true;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Issue 149 aborted: expected exactly one active Worship Team ministry, found %', v_count;
   END IF;
+  SELECT id INTO STRICT v_ministry_id
+  FROM public.ministries
+  WHERE church_id = v_church_id AND name = 'Worship Team' AND is_active = true;
 
-  SELECT count(*), min(r.id) INTO v_count, v_role_id
+  SELECT count(*) INTO v_count
   FROM public.roles r
   WHERE r.ministry_id = v_ministry_id
     AND r.is_active = true
@@ -63,6 +73,11 @@ BEGIN
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Issue 149 aborted: expected exactly one active Back Up role in Worship Team, found %', v_count;
   END IF;
+  SELECT r.id INTO STRICT v_role_id
+  FROM public.roles r
+  WHERE r.ministry_id = v_ministry_id
+    AND r.is_active = true
+    AND lower(trim(r.name)) = 'back up';
 
   -- The members audit trigger attributes migration writes to this valid actor.
   SELECT count(*) INTO v_count
