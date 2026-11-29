@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { Check, Loader2, Megaphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +15,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useSessionUser } from '@/contexts/session-context';
+import { announcementFirstPageCache, ANNOUNCEMENT_FIRST_PAGE_QUERY } from '@/lib/notifications/first-page-loader';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import type { AnnouncementAudience, Member, Ministry } from '@/lib/types/database';
 
@@ -52,6 +54,7 @@ interface AnnouncementComposerProps {
  * server-side, so the page gate is a convenience, not the boundary.
  */
 export function AnnouncementComposer({ onPublished }: AnnouncementComposerProps) {
+  const user = useSessionUser();
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [audience, setAudience] = useState<AnnouncementAudience | ''>('');
@@ -59,6 +62,7 @@ export function AnnouncementComposer({ onPublished }: AnnouncementComposerProps)
   const [appRole, setAppRole] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [memberSearch, setMemberSearch] = useState('');
+  const deferredMemberSearch = useDeferredValue(memberSearch);
 
   const [ministries, setMinistries] = useState<Option[]>([]);
   const [members, setMembers] = useState<Option[]>([]);
@@ -124,8 +128,9 @@ export function AnnouncementComposer({ onPublished }: AnnouncementComposerProps)
     );
   };
 
-  const filteredMembers = memberSearch.trim()
-    ? members.filter((member) => member.name.toLowerCase().includes(memberSearch.trim().toLowerCase()))
+  const deferredMemberQuery = deferredMemberSearch.trim().toLowerCase();
+  const filteredMembers = deferredMemberQuery
+    ? members.filter((member) => member.name.toLowerCase().includes(deferredMemberQuery))
     : members;
 
   const validate = (): string | null => {
@@ -176,6 +181,12 @@ export function AnnouncementComposer({ onPublished }: AnnouncementComposerProps)
       if (!response.ok) throw new Error(payload?.error ?? 'Could not publish the announcement.');
 
       const recipients = payload?.announcement?.recipients ?? 0;
+      if (user?.church_id && user.id) {
+        announcementFirstPageCache.invalidate(
+          { churchId: user.church_id, userId: user.id },
+          ANNOUNCEMENT_FIRST_PAGE_QUERY,
+        );
+      }
       resetDraft();
       setSuccess(`Published to ${recipients} ${recipients === 1 ? 'person' : 'people'}.`);
       onPublished?.(recipients);

@@ -1,20 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Bell, CheckCheck, EyeOff, Loader2, RotateCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSessionUser } from '@/contexts/session-context';
-import { getSupabaseClient } from '@/lib/supabase/client';
-import { ANNOUNCEMENT_PAGE_SIZE, formatRelativeTime, parseAnnouncementPage } from '@/lib/notifications/feed';
+import { formatRelativeTime } from '@/lib/notifications/feed';
 import type { Notification } from '@/lib/types/database';
 import { AnnouncementDetailDialog } from './announcement-detail-dialog';
-
-async function authHeaders(): Promise<HeadersInit | null> {
-  const { data } = await getSupabaseClient().auth.getSession();
-  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : null;
-}
+import { useAnnouncementFirstPage } from './use-announcement-first-page';
 
 /** Shared row content for one notification, in both normal and select mode. */
 function ItemBody({ item }: { item: Notification }) {
@@ -40,92 +35,41 @@ function ItemBody({ item }: { item: Notification }) {
  * a new announcement lives on the Announcements page (see the sidebar), not in
  * this panel.
  *
- * The feed loads silently on mount so the badge is accurate without opening
- * the panel, and refreshes every time the panel opens so it cannot go stale.
- * A monotonic request id drops out-of-order responses when the two overlap.
+ * The shared first-page loader silently primes the badge on mount, reuses fresh
+ * data when the panel opens, awaits an in-flight request, and refetches stale or
+ * invalidated data. Generation tags stop slower responses overwriting fresher
+ * ones; explicit Retry forces a tenant-scoped refresh.
  */
 export function NotificationBell() {
   const user = useSessionUser();
   const isStaff = user?.role === 'admin' || user?.role === 'coordinator';
+  const {
+    notifications,
+    nextCursor,
+    unreadCount,
+    loading,
+    loadingMore,
+    error,
+    reload,
+    loadMore,
+    invalidate,
+    authHeaders,
+    setPage,
+  } = useAnnouncementFirstPage('notifications');
 
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<Notification | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const requestIdRef = useRef(0);
-
-  const load = useCallback(async (silent: boolean) => {
-    const requestId = ++requestIdRef.current;
-    if (!silent) setLoading(true);
-    try {
-      const headers = await authHeaders();
-      if (!headers) return;
-      const response = await fetch(`/api/announcements?limit=${ANNOUNCEMENT_PAGE_SIZE}`, { headers });
-      const payload = await response.json().catch(() => null);
-      if (requestId !== requestIdRef.current) return;
-      if (!response.ok) {
-        throw new Error((payload as { error?: string } | null)?.error ?? 'Could not load notifications.');
-      }
-      const page = parseAnnouncementPage(payload);
-      setNotifications(page.notifications);
-      setNextCursor(page.nextCursor);
-      setUnreadCount(page.unreadCount);
-      setError(null);
-    } catch (cause) {
-      if (requestId !== requestIdRef.current) return;
-      setError(cause instanceof Error ? cause.message : 'Could not load notifications.');
-    } finally {
-      if (requestId === requestIdRef.current) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // Deferred like EventManager's mount fetch: load() writes state, and the
-    // set-state-in-effect rule wants that write out of the effect body itself.
-    const timer = setTimeout(() => { void load(true); }, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (next) {
-      void load(false);
+      void reload({ silent: false });
     } else {
       setSelectMode(false);
       setSelected(new Set());
-    }
-  };
-
-  const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const headers = await authHeaders();
-      if (!headers) return;
-      const response = await fetch(
-        `/api/announcements?limit=${ANNOUNCEMENT_PAGE_SIZE}&before=${encodeURIComponent(nextCursor)}`,
-        { headers },
-      );
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error((payload as { error?: string } | null)?.error ?? 'Could not load notifications.');
-      }
-      const page = parseAnnouncementPage(payload);
-      setNotifications((current) => [...current, ...page.notifications]);
-      setNextCursor(page.nextCursor);
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load notifications.');
-    } finally {
-      setLoadingMore(false);
     }
   };
 
@@ -134,38 +78,44 @@ export function NotificationBell() {
     if (!target || target.is_read) return;
 
     // Optimistic: the badge and the row update immediately, and a failed
-    // write re-syncs from the server rather than trusting the local guess.
-    setNotifications((current) => current.map((item) => (item.id === id ? { ...item, is_read: true } : item)));
-    setUnreadCount((count) => Math.max(0, count - 1));
+    // write force-resyncs from the server rather than trusting the local guess.
+    setPage((current) => ({
+      notifications: current.notifications.map((item) => (item.id === id ? { ...item, is_read: true } : item)),
+      unreadCount: Math.max(0, current.unreadCount - 1),
+      nextCursor: current.nextCursor,
+    }));
     try {
       const headers = await authHeaders();
-      if (!headers) throw new Error('no session');
       const response = await fetch('/api/announcements', {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: [id] }),
       });
       if (!response.ok) throw new Error('write failed');
+      invalidate();
     } catch {
-      void load(true);
+      void reload({ silent: true, force: true });
     }
   };
 
   const markAllRead = async () => {
     if (unreadCount === 0) return;
-    setNotifications((current) => current.map((item) => ({ ...item, is_read: true })));
-    setUnreadCount(0);
+    setPage((current) => ({
+      notifications: current.notifications.map((item) => ({ ...item, is_read: true })),
+      unreadCount: 0,
+      nextCursor: current.nextCursor,
+    }));
     try {
       const headers = await authHeaders();
-      if (!headers) throw new Error('no session');
       const response = await fetch('/api/announcements', {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ all: true }),
       });
       if (!response.ok) throw new Error('write failed');
+      invalidate();
     } catch {
-      void load(true);
+      void reload({ silent: true, force: true });
     }
   };
 
@@ -194,8 +144,11 @@ export function NotificationBell() {
   const applyRemoval = (ids: string[]) => {
     const removedUnread = notifications.filter((item) => ids.includes(item.id) && !item.is_read).length;
     const remaining = notifications.filter((item) => !ids.includes(item.id));
-    setNotifications(remaining);
-    setUnreadCount((count) => Math.max(0, count - removedUnread));
+    setPage((current) => ({
+      notifications: remaining,
+      unreadCount: Math.max(0, current.unreadCount - removedUnread),
+      nextCursor: current.nextCursor,
+    }));
     setSelected(new Set());
     if (remaining.length === 0) setSelectMode(false);
   };
@@ -207,15 +160,15 @@ export function NotificationBell() {
     applyRemoval(ids);
     try {
       const headers = await authHeaders();
-      if (!headers) throw new Error('no session');
       const response = await fetch('/api/announcements', {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'dismiss', ids }),
       });
       if (!response.ok) throw new Error('write failed');
+      invalidate();
     } catch {
-      void load(true);
+      void reload({ silent: true, force: true });
     }
   };
 
@@ -236,15 +189,15 @@ export function NotificationBell() {
     applyRemoval([...selected]);
     try {
       const headers = await authHeaders();
-      if (!headers) throw new Error('no session');
       const response = await fetch('/api/announcements', {
         method: 'DELETE',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ announcement_ids: announcementIds }),
       });
       if (!response.ok) throw new Error('write failed');
+      invalidate();
     } catch {
-      void load(true);
+      void reload({ silent: true, force: true });
     }
   };
 
@@ -309,7 +262,7 @@ export function NotificationBell() {
             {!loading && error && notifications.length === 0 && (
               <div className="px-4 py-8 text-center">
                 <p className="text-sm text-muted-foreground" role="alert">{error}</p>
-                <Button variant="ghost" size="sm" className="mt-2" onClick={() => void load(false)}>
+                <Button variant="ghost" size="sm" className="mt-2" onClick={() => void reload({ silent: false, force: true })}>
                   <RotateCw className="size-3.5" /> Try again
                 </Button>
               </div>

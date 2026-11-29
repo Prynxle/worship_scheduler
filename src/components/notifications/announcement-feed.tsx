@@ -1,104 +1,57 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Loader2, Megaphone, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getSupabaseClient } from '@/lib/supabase/client';
-import { ANNOUNCEMENT_PAGE_SIZE, formatRelativeTime, parseAnnouncementPage } from '@/lib/notifications/feed';
+import { formatRelativeTime } from '@/lib/notifications/feed';
 import type { Notification } from '@/lib/types/database';
 import { AnnouncementDetailDialog } from './announcement-detail-dialog';
-
-async function authHeaders(): Promise<HeadersInit | null> {
-  const { data } = await getSupabaseClient().auth.getSession();
-  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : null;
-}
+import { useAnnouncementFirstPage } from './use-announcement-first-page';
 
 /**
  * The member workspace announcements feed: the same broadcast stream the header
  * bell shows, rendered inline below the workspace so members see updates
  * without opening a popover. Opening a row marks it read (optimistically).
+ * Both surfaces share the tenant-scoped first-page loader so /member mounts
+ * only one first-page request.
  */
 export function AnnouncementFeed() {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    notifications,
+    nextCursor,
+    loading,
+    loadingMore,
+    error,
+    reload,
+    loadMore,
+    invalidate,
+    authHeaders,
+    setPage,
+  } = useAnnouncementFirstPage('announcements');
+
   const [detail, setDetail] = useState<Notification | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
-  const requestIdRef = useRef(0);
-
-  const load = useCallback(async () => {
-    const requestId = ++requestIdRef.current;
-    setLoading(true);
-    try {
-      const headers = await authHeaders();
-      if (!headers) return;
-      const response = await fetch(`/api/announcements?limit=${ANNOUNCEMENT_PAGE_SIZE}`, { headers });
-      const payload = await response.json().catch(() => null);
-      if (requestId !== requestIdRef.current) return;
-      if (!response.ok) {
-        throw new Error((payload as { error?: string } | null)?.error ?? 'Could not load announcements.');
-      }
-      const page = parseAnnouncementPage(payload);
-      setNotifications(page.notifications);
-      setNextCursor(page.nextCursor);
-      setError(null);
-    } catch (cause) {
-      if (requestId !== requestIdRef.current) return;
-      setError(cause instanceof Error ? cause.message : 'Could not load announcements.');
-    } finally {
-      if (requestId === requestIdRef.current) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(() => { void load(); }, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-
-  const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const headers = await authHeaders();
-      if (!headers) return;
-      const response = await fetch(
-        `/api/announcements?limit=${ANNOUNCEMENT_PAGE_SIZE}&before=${encodeURIComponent(nextCursor)}`,
-        { headers },
-      );
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error((payload as { error?: string } | null)?.error ?? 'Could not load announcements.');
-      }
-      const page = parseAnnouncementPage(payload);
-      setNotifications((current) => [...current, ...page.notifications]);
-      setNextCursor(page.nextCursor);
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load announcements.');
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   const markRead = async (id: string) => {
-    // Optimistic: the row updates immediately, and a failed write re-syncs
+    // Optimistic: the row updates immediately, and a failed write force-resyncs
     // from the server rather than trusting the local guess.
-    setNotifications((current) => current.map((item) => (item.id === id ? { ...item, is_read: true } : item)));
+    setPage((current) => ({
+      notifications: current.notifications.map((item) => (item.id === id ? { ...item, is_read: true } : item)),
+      nextCursor: current.nextCursor,
+      unreadCount: current.unreadCount,
+    }));
     try {
       const headers = await authHeaders();
-      if (!headers) throw new Error('no session');
       const response = await fetch('/api/announcements', {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: [id] }),
       });
       if (!response.ok) throw new Error('write failed');
+      invalidate();
     } catch {
-      void load();
+      void reload({ silent: true, force: true });
     }
   };
 
@@ -130,7 +83,7 @@ export function AnnouncementFeed() {
           {!loading && error && notifications.length === 0 && (
             <div className="px-6 py-8 text-center">
               <p className="text-sm text-muted-foreground" role="alert">{error}</p>
-              <Button variant="ghost" size="sm" className="mt-2" onClick={() => void load()}>
+              <Button variant="ghost" size="sm" className="mt-2" onClick={() => void reload({ silent: false, force: true })}>
                 <RotateCw className="size-3.5" /> Try again
               </Button>
             </div>

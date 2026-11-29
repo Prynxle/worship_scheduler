@@ -2,11 +2,12 @@
 
 import { FormEvent, KeyboardEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Church, Loader2, ShieldCheck, UsersRound } from 'lucide-react';
+import { ArrowRight, Loader2, ShieldCheck, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ChurchLogo } from '@/components/ui/church-logo';
 import { getSupabaseClient } from '@/lib/supabase/client';
 
 const LOGIN_MODES = [
@@ -103,17 +104,19 @@ export default function LoginPage() {
       <section className="relative hidden flex-1 flex-col justify-between border-r border-white/10 p-12 lg:flex xl:p-16">
         <div className="flex items-center gap-3 text-sm uppercase tracking-[0.22em] text-[#d8b477]">
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d8b477]/50">
-            <Church className="h-4 w-4" />
+            <ChurchLogo alt="" className="h-5 w-5" />
           </span>
-          JOHIA
+          JOHIA Bankers
         </div>
-        <div className="max-w-xl">
-          <p className="mb-5 text-xs uppercase tracking-[0.36em] text-[#d8b477]/70">Worship team workspace</p>
+        <div className="max-w-2xl xl:max-w-3xl">
+          <p className="mb-5 text-xs uppercase tracking-[0.36em] text-[#d8b477]/70">JOHIA BANKERS - WORSHIP TEAM</p>
           <h1 className="font-display text-6xl leading-[0.95] tracking-[-0.04em] text-[#f6ead6] xl:text-8xl">
-            Make room for the song.
+            <span className="block">Whatever you do, work at it</span>{' '}
+            <span className="block">with all your heart,</span>{' '}
+            <span className="block text-[#d8b477]">as working for the Lord.</span>
           </h1>
           <p className="mt-7 max-w-md text-base leading-7 text-[#b9aa96]">
-            Your roster, availability, and Sunday assignments in one quiet place.
+          Colossians 3:23 (NIV)
           </p>
         </div>
         <div className="flex items-center gap-3 text-sm text-[#9f917f]">
@@ -127,7 +130,7 @@ export default function LoginPage() {
           <CardHeader className="px-7 pt-8 sm:px-9 sm:pt-10">
             <div className="mb-8 flex items-center gap-3 lg:hidden">
               <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d8b477]/50 text-[#d8b477]">
-                <Church className="h-4 w-4" />
+                <ChurchLogo alt="" className="h-6 w-6" />
               </div>
               <span className="text-xs uppercase tracking-[0.24em] text-[#d8b477]">JOHIA</span>
             </div>
