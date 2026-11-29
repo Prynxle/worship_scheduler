@@ -132,9 +132,9 @@ export default function LoginPage() {
               <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d8b477]/50 text-[#d8b477]">
                 <ChurchLogo alt="" className="h-6 w-6" />
               </div>
-              <span className="text-xs uppercase tracking-[0.24em] text-[#d8b477]">JOHIA</span>
+              <span className="text-xs uppercase tracking-[0.24em] text-[#d8b477]">JOHIA Bankers</span>
             </div>
-            <p className="mb-3 text-xs uppercase tracking-[0.3em] text-[#d8b477]">Welcome in</p>
+            <p className="mb-3 text-xs uppercase tracking-[0.3em] text-[#d8b477]">Welcome, Kapatid!</p>
             {isCoordinator ? (
               <>
                 <CardTitle className="font-display text-4xl tracking-[-0.04em] text-[#f6ead6]">Coordinator sign-in</CardTitle>
@@ -143,7 +143,7 @@ export default function LoginPage() {
             ) : (
               <>
                 <CardTitle className="font-display text-4xl tracking-[-0.04em] text-[#f6ead6]">What should we call you?</CardTitle>
-                <CardDescription className="pt-2 text-[#b9aa96]">Use the name on the active member list.</CardDescription>
+                <CardDescription className="pt-2 text-[#b9aa96]">Are you a member yet?</CardDescription>
               </>
             )}
 
@@ -225,7 +225,7 @@ export default function LoginPage() {
                     autoFocus
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    placeholder="e.g. Zedrick"
+                    placeholder="Ilagay ang iyong unang pangalan, Kapatid!"
                     className="h-12 border-white/10 bg-black/20 text-base text-[#f6ead6] placeholder:text-[#8f8171] focus-visible:border-[#d8b477] focus-visible:ring-[#d8b477]/30"
                     required
                   />
@@ -247,8 +247,8 @@ export default function LoginPage() {
             </form>
             <p className="mt-6 text-center text-xs leading-5 text-[#8f8171]">
               {isCoordinator
-                ? 'Coordinator access is limited to the church leadership team.'
-                : 'Names are matched without regard to capitalization.'}
+                ? 'Did you forget your password? Contact Zedrick, Kapatid!'
+                : 'If you are having problems, please contact Zedrick, Kapatid!'}
             </p>
           </CardContent>
         </Card>
