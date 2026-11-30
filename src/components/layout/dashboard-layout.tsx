@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './sidebar';
 import { Header } from './header';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -14,7 +14,16 @@ interface DashboardLayoutProps {
 
 export function DashboardLayout({ children, title, subtitle }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
+
+  // Nav links navigate without touching the sheet's close control, so the
+  // drawer would otherwise stay open over the page that was just opened.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- navigation is an external event; the open drawer must follow it.
+    setSidebarOpen(false);
+  }, [pathname]);
+
   // The member workspace is a single self-contained page: the sidebar only ever
   // offered "My workspace" there, so it is dropped along with its mobile sheet,
   // and the header's sign-out button replaces the sidebar's. Staff shells keep
@@ -33,7 +42,15 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
             <Sidebar />
           </div>
           <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
-            <SheetContent id="mobile-navigation" side="left" className="w-[280px] border-sidebar-border bg-sidebar p-0">
+            {/* The primitive's data-[side=left]:w-3/4 outranks a plain width
+                utility, so the drawer width is repeated as a data variant. */}
+            <SheetContent
+              id="mobile-navigation"
+              side="left"
+              className="w-[280px] max-w-[calc(100vw-2.5rem)] border-sidebar-border bg-sidebar p-0 data-[side=left]:w-[280px] data-[side=left]:max-w-[calc(100vw-2.5rem)]"
+              finalFocus={menuButtonRef}
+            >
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
               <Sidebar />
             </SheetContent>
           </Sheet>
@@ -46,6 +63,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           onMenuClick={standalone ? undefined : () => setSidebarOpen(true)}
           menuExpanded={sidebarOpen}
           menuControlsId="mobile-navigation"
+          menuButtonRef={menuButtonRef}
         />
         <main className="flex-1 overflow-y-auto bg-background px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto w-full max-w-[1440px]">{children}</div>
