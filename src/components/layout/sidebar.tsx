@@ -41,6 +41,9 @@ const navigationGroups = [
   },
 ];
 
+/** Keyboard focus must stay visible on the dark sidebar, including active items. */
+const linkFocusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring';
+
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -70,7 +73,7 @@ export function Sidebar() {
 
   return (
     <aside className="flex h-full w-[280px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-4 py-5">
-        <Link href="/dashboard" className="mb-8 flex items-center gap-3 px-2">
+        <Link href="/dashboard" className={cn('mb-8 flex items-center gap-3 px-2', linkFocusRing)}>
           <span className="sidebar-brand-mark flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sidebar-logo">
             <ChurchLogo alt="" className="size-5" />
           </span>
@@ -80,10 +83,10 @@ export function Sidebar() {
           </span>
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-7" aria-label="Main navigation">
+        <nav className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto" aria-label="Main navigation">
           {!isStaff ? <div className="flex flex-col gap-1">
-            <Link href="/member" className="rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground">My workspace</Link>
-            <Link href="/line-up-songs" className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors', pathname === '/line-up-songs' ? 'bg-primary/[0.11] font-medium text-primary' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground')}><Music2 className="size-[18px]" aria-hidden="true" />Line Up Songs</Link>
+            <Link href="/member" aria-current={pathname === '/member' ? 'page' : undefined} className={cn('rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground', linkFocusRing)}>My workspace</Link>
+            <Link href="/line-up-songs" aria-current={pathname === '/line-up-songs' ? 'page' : undefined} className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors', pathname === '/line-up-songs' ? 'bg-primary/[0.11] font-medium text-primary' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground', linkFocusRing)}><Music2 className="size-[18px]" aria-hidden="true" />Line Up Songs</Link>
           </div> : null}
           {/* Staff only. Members get the calendar inside their workspace
               (/member), where it renders read-only, so a separate Events tab
@@ -94,11 +97,13 @@ export function Sidebar() {
             <div className="flex flex-col gap-1">
               <Link
                 href="/events"
+                aria-current={pathname === '/events' || pathname.startsWith('/events/') ? 'page' : undefined}
                 className={cn(
                   'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
                   pathname === '/events' || pathname.startsWith('/events/')
                     ? 'bg-primary/[0.11] font-medium text-primary'
                     : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                  linkFocusRing,
                 )}
               >
                 {(pathname === '/events' || pathname.startsWith('/events/')) && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
@@ -107,11 +112,13 @@ export function Sidebar() {
               </Link>
               <Link
                 href="/announcements"
+                aria-current={pathname === '/announcements' || pathname.startsWith('/announcements/') ? 'page' : undefined}
                 className={cn(
                   'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
                   pathname === '/announcements' || pathname.startsWith('/announcements/')
                     ? 'bg-primary/[0.11] font-medium text-primary'
                     : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                  linkFocusRing,
                 )}
               >
                 {(pathname === '/announcements' || pathname.startsWith('/announcements/')) && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
@@ -130,9 +137,11 @@ export function Sidebar() {
                   <div key={item.name} className="sidebar-nav-item" style={{ animationDelay: `${index * 40}ms` }}>
                     <Link
                       href={item.href}
+                      aria-current={isActive ? 'page' : undefined}
                       className={cn(
                         'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
                         isActive ? 'bg-primary/[0.11] font-medium text-primary' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                        linkFocusRing,
                       )}
                     >
                       {isActive && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
@@ -149,7 +158,8 @@ export function Sidebar() {
         <div className="flex flex-col gap-3 border-t border-sidebar-border pt-4">
           {isStaff ? <Link
             href="/settings"
-            className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground', pathname.startsWith('/settings') && 'bg-primary/[0.11] text-primary')}
+            aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
+            className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground', pathname.startsWith('/settings') && 'bg-primary/[0.11] text-primary', linkFocusRing)}
           >
             <Settings2 className="size-[18px]" />
             Settings

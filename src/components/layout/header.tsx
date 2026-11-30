@@ -17,6 +17,7 @@ interface HeaderProps {
   onMenuClick?: () => void;
   menuExpanded?: boolean;
   menuControlsId?: string;
+  menuButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -100,7 +101,7 @@ function useUpcomingEventCount(enabled: boolean): number | null {
   return count;
 }
 
-export function Header({ title, subtitle, onMenuClick, menuExpanded, menuControlsId }: HeaderProps) {
+export function Header({ title, subtitle, onMenuClick, menuExpanded, menuControlsId, menuButtonRef }: HeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const section = pathname.split('/').filter(Boolean).at(-1) ?? 'dashboard';
@@ -128,9 +129,10 @@ export function Header({ title, subtitle, onMenuClick, menuExpanded, menuControl
       <div className="flex min-w-0 items-center gap-3">
         {onMenuClick && (
           <Button
+            ref={menuButtonRef}
             variant="ghost"
             size="icon"
-            className="shrink-0 lg:hidden"
+            className="size-11 shrink-0 lg:hidden"
             onClick={onMenuClick}
             aria-label="Open navigation"
             aria-expanded={menuExpanded}
