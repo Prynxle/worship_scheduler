@@ -57,7 +57,13 @@ function requestOnce(url: URL, address: { address: string; family: number }, sig
     const transport = url.protocol === 'https:' ? https : http;
     const request = transport.request(url, {
       method: 'GET', timeout: 5000, signal, headers: { Range: 'bytes=0-0', 'User-Agent': 'WorshipScheduler-LinkCheck/1.0' },
-      lookup: (_hostname, _options, callback) => callback(null, address.address, address.family),
+      lookup: (_hostname, options, callback) => {
+        // Node asks for either one address or an all-addresses list. Return one
+        // pinned entry in the requested shape so DNS rebinding cannot swap hosts.
+        const pinned = { address: address.address, family: address.family };
+        if (options.all === true) callback(null, [pinned]);
+        else callback(null, address.address, address.family);
+      },
     }, (response) => {
       const status = response.statusCode ?? 0;
       const location = response.headers.location;
