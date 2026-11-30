@@ -115,7 +115,6 @@ export default function SchedulePage() {
   const [message, setMessage] = useState('');
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
-  const [exportWeek, setExportWeek] = useState<string>('all');
   const [exportsRefreshKey, setExportsRefreshKey] = useState(0);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [editingId, setEditingId] = useState('');
@@ -331,25 +330,18 @@ export default function SchedulePage() {
     try {
       const session = await withSession();
       // `month` is already 0-based (parseMonth), matching services.month and
-      // GET /api/schedule. Sending `month + 1` matched no services and produced
-      // an empty PDF.
-      const payload: Record<string, unknown> = { month, year };
-      if (exportWeek !== 'all') {
-        const w = parseInt(exportWeek);
-        if (!Number.isNaN(w)) payload.week_numbers = [w];
-      }
+      // GET /api/schedule. Export always includes every week in the selected month.
       const res = await fetch('/api/export/pdf', {
         method: 'POST',
         headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ month, year }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: 'Failed to generate PDF' }));
         throw new Error(err.error || 'Failed to generate PDF');
       }
       const blob = await res.blob();
-      const weekSuffix = exportWeek !== 'all' ? `-week${exportWeek}` : '';
-      downloadBlob(blob, `schedule-${month + 1}-${year}${weekSuffix}.pdf`);
+      downloadBlob(blob, `schedule-${month + 1}-${year}.pdf`);
       setMessage('PDF exported successfully.');
       setExportsRefreshKey((key) => key + 1);
       setExportDialogOpen(false);
@@ -628,14 +620,14 @@ export default function SchedulePage() {
           <DialogHeader>
             <DialogTitle>Export PDF</DialogTitle>
             <DialogDescription>
-              Choose which month and week(s) to export for {monthLabel}.
+              Includes draft, validated, and published weeks for the selected month. {monthLabel} is currently selected.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Month</label>
-              <Select value={selectedMonth} onValueChange={(value) => { if (value) chooseMonth(value); setExportWeek('all'); }}>
-                <SelectTrigger className="mt-1.5">
+              <label className="text-sm font-medium text-foreground" htmlFor="schedule-export-month">Month</label>
+              <Select value={selectedMonth} onValueChange={(value) => { if (value) chooseMonth(value); }}>
+                <SelectTrigger id="schedule-export-month" className="mt-1.5" aria-label="Select export month">
                   <SelectValue placeholder="Select month" />
                 </SelectTrigger>
                 <SelectContent>
@@ -643,20 +635,6 @@ export default function SchedulePage() {
                     const ym = monthString(year, index);
                     return <SelectItem key={ym} value={ym}>{new Date(year, index, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</SelectItem>;
                   })}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Week</label>
-              <Select value={exportWeek} onValueChange={(v: string | null) => setExportWeek(v || 'all')}>
-                <SelectTrigger className="mt-1.5">
-                  <SelectValue placeholder="Select week" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Weeks</SelectItem>
-                  {Array.from(new Set(schedules.map((s) => s.week_number))).sort((a, b) => a - b).map((w) => (
-                    <SelectItem key={w} value={w.toString()}>Week {w}</SelectItem>
-                  ))}
                 </SelectContent>
               </Select>
             </div>

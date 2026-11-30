@@ -122,6 +122,20 @@ describe('generateSchedulePDF', () => {
 
     expect(pdf).toContain('October 2026');
     expect(pdf).not.toContain('September 2026');
+    expect(pdf).toContain('Note: This report may include draft or incomplete weeks.');
+  });
+
+  it('renders every active week in the selected month, not just one date', () => {
+    const days = [3, 10, 17, 24, 31];
+    const services = days.map((day, index) => ({
+      ...transformed(`w${day}`, day, index + 1, { leader: 'Dhon Obniala' }),
+      date: `2027-01-${String(day).padStart(2, '0')}`,
+    }));
+    const pdf = render({ month: 0, year: 2027, churchName: 'JOHIA Bankers', services });
+
+    for (const day of days) {
+      expect(pdf).toContain(`(${day}) Tj`);
+    }
   });
 
   it('draws the singers as the same date-by-role matrix as the instrumentalists', () => {
@@ -158,7 +172,7 @@ describe('generateSchedulePDF', () => {
 
   it('does not crash and notes the empty period when there are no services', () => {
     const pdf = render({ month: 9, year: 2026, churchName: 'JOHIA Bankers', services: [] });
-    expect(pdf).toContain('No published or validated schedule found for the selected period.');
+    expect(pdf).toContain('No services found for the selected month.');
   });
 });
 

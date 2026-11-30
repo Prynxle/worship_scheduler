@@ -258,12 +258,21 @@ export function generateSchedulePDF(data: ScheduleForExport): jsPDF {
   doc.text(data.churchName || 'Worship Schedule', margin + logoSize + 4, logoY + logoSize / 2 + 2);
   y = Math.max(logoY + logoSize + 6, margin + 20);
 
+  // Neutral scope note: this is a staff report, not a validation certificate.
+  // It may show draft or still-incomplete weeks alongside finished ones.
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Note: This report may include draft or incomplete weeks.', margin, y + 5);
+  doc.setTextColor(0, 0, 0);
+  y += 10;
+
   const sortedServices = [...data.services].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   if (sortedServices.length === 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
-    doc.text('No published or validated schedule found for the selected period.', margin, y + 6);
+    doc.text('No services found for the selected month.', margin, y + 6);
     return doc;
   }
 
