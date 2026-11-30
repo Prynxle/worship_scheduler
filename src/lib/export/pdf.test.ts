@@ -158,6 +158,7 @@ describe('generateSchedulePDF', () => {
     const pdf = Buffer.from(doc.output('arraybuffer') as ArrayBuffer).toString('latin1');
 
     expect(pdf).toContain('October 2026 Worship Team Singers');
+    expect(pdf).toContain('JOHIA Bankers');
     expect(pdf).toContain('Worship Leader');
     expect(pdf).toContain('Back-up');
     expect(pdf).toContain('* Devotion *');
@@ -169,8 +170,8 @@ describe('generateSchedulePDF', () => {
     expect(pdf).toContain('Guitar/s');
     expect(countOccurrences(pdf, 'Guitar')).toBe(1);
     expect(pdf).toContain('Drums');
-    expect(doc.getNumberOfPages()).toBe(2);
-    doc.setPage(2);
+    expect(doc.getNumberOfPages()).toBe(1);
+    doc.setPage(1);
     expect(doc.internal.pageSize.getWidth()).toBeGreaterThan(doc.internal.pageSize.getHeight());
   });
 
@@ -181,7 +182,7 @@ describe('generateSchedulePDF', () => {
 });
 
 describe('generateSchedulePDF layout', () => {
-  it('fits both sample tables on separate pages without a trailing blank page', () => {
+  it('fits both sample tables on one landscape page', () => {
     const doc = generateSchedulePDF({
       month: 9,
       year: 2026,
@@ -196,13 +197,13 @@ describe('generateSchedulePDF layout', () => {
       ],
     });
 
-    expect(doc.getNumberOfPages()).toBe(2);
+    expect(doc.getNumberOfPages()).toBe(1);
+    expect(doc.internal.pageSize.getWidth()).toBeGreaterThan(doc.internal.pageSize.getHeight());
   });
 
-  it('sizes rows to wrapped long names and paginates instead of overlapping', () => {
-    // Well beyond a real month, on purpose: wrapped names must grow table rows
-    // and paginate instead of overlapping the following service or instrument.
-    const SERVICES = 20;
+  it('keeps a five-week month on one page with long names', () => {
+    // Wrapped names grow their cells, but a normal month still fits the page.
+    const SERVICES = 5;
     const short = Array.from({ length: SERVICES }, (_, index) =>
       transformed(`short-${index}`, index + 1, index + 1, { leader: 'Feng Lim', backups: ['Beng Matubang'], devotion: 'Lom Del Luna' }),
     );
@@ -218,9 +219,9 @@ describe('generateSchedulePDF layout', () => {
     const shortDoc = generateSchedulePDF({ month: 9, year: 2026, churchName: 'JOHIA Bankers', services: short });
     const longDoc = generateSchedulePDF({ month: 9, year: 2026, churchName: 'JOHIA Bankers', services: long });
 
-    // Rows grow with the wrapped lines, so the same month needs more pages.
-    expect(shortDoc.getNumberOfPages()).toBe(2);
-    expect(longDoc.getNumberOfPages()).toBeGreaterThan(shortDoc.getNumberOfPages());
+    // A normal five-week month remains one page even with long names that wrap.
+    expect(shortDoc.getNumberOfPages()).toBe(1);
+    expect(longDoc.getNumberOfPages()).toBe(1);
   });
 
   it('renders an extra instrument row label without duplicating a mapped one', () => {

@@ -14,8 +14,8 @@ export interface ScheduleForExport {
 const CELL_FONT_SIZE = 8;
 const CELL_LINE_HEIGHT = 3.5;
 const CELL_PADDING = 2.5;
-const TITLE_ROW_HEIGHT = 9;
-const HEADER_ROW_HEIGHT = 9;
+const TITLE_ROW_HEIGHT = 8;
+const HEADER_ROW_HEIGHT = 8;
 
 /**
  * Colors used by both export tables, sampled from the supplied layout examples.
@@ -143,7 +143,7 @@ export function instrumentRows(services: ScheduleForExport['services']): Instrum
 function drawTitleRow(doc: jsPDF, title: string, x: number, y: number, width: number): void {
   fillCell(doc, x, y, width, TITLE_ROW_HEIGHT, CELL_COLORS.header);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.text(title, x + width / 2, y + 6, { align: 'center' });
 }
 
@@ -154,15 +154,15 @@ function drawSingerTable(
     title: string;
     services: ScheduleForExport['services'];
     margin: number;
+    startY: number;
   },
 ): number {
   const { title, services, margin } = options;
   const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
   const contentWidth = pageWidth - margin * 2;
-  const widths = [0.24, 0.29, 0.23, 0.24].map((ratio) => contentWidth * ratio);
+  const widths = [0.13, 0.27, 0.35, 0.25].map((ratio) => contentWidth * ratio);
   const headers = ['Date', 'Worship Leader', 'Back-up', '* Devotion *'];
-  let y = 14;
+  let y = options.startY;
 
   const drawHeaders = () => {
     drawTitleRow(doc, title, margin, y, contentWidth);
@@ -188,13 +188,7 @@ function drawSingerTable(
       service.devotion_name || '',
     ];
     const lines = values.map((value, index) => cellLines(doc, value, widths[index] - 4));
-    const rowHeight = Math.max(12, rowHeightFor(lines.map((cell) => cell.length)) + 2);
-
-    if (y + rowHeight > pageHeight - margin) {
-      doc.addPage('a4', 'portrait');
-      y = margin;
-      drawHeaders();
-    }
+    const rowHeight = Math.max(10, rowHeightFor(lines.map((cell) => cell.length)) + 1);
 
     let x = margin;
     values.forEach((_, index) => {
@@ -214,15 +208,14 @@ function drawSingerTable(
 /** Render the instrumentalists layout: one instrument per row, one service per column. */
 function drawInstrumentTable(
   doc: jsPDF,
-  options: { title: string; services: ScheduleForExport['services']; margin: number },
+  options: { title: string; services: ScheduleForExport['services']; margin: number; startY: number },
 ): void {
   const { title, services, margin } = options;
   const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
   const contentWidth = pageWidth - margin * 2;
   const labelWidth = contentWidth * 0.19;
   const dateWidth = (contentWidth - labelWidth) / services.length;
-  let y = margin;
+  let y = options.startY;
 
   const drawHeaders = () => {
     drawTitleRow(doc, title, margin, y, contentWidth);
@@ -250,13 +243,7 @@ function drawInstrumentTable(
         .join('\n'),
     );
     const cells = playersByService.map((value) => cellLines(doc, value, dateWidth - 4));
-    const rowHeight = Math.max(12, rowHeightFor([1, ...cells.map((cell) => cell.length)]) + 2);
-
-    if (y + rowHeight > pageHeight - margin) {
-      doc.addPage('a4', 'landscape');
-      y = margin;
-      drawHeaders();
-    }
+    const rowHeight = Math.max(9, rowHeightFor([1, ...cells.map((cell) => cell.length)]) + 1);
 
     fillCell(doc, margin, y, labelWidth, rowHeight, CELL_COLORS.label);
     doc.setFont('helvetica', 'bold');
@@ -273,43 +260,57 @@ function drawInstrumentTable(
   }
 }
 
+function drawBrand(doc: jsPDF, data: ScheduleForExport, margin: number): void {
+  const logoSize = 11;
+  if (data.churchLogoUrl) {
+    try {
+      const format = data.churchLogoUrl.toLowerCase().includes('data:image/jpeg') ? 'JPEG' : 'PNG';
+      doc.addImage(data.churchLogoUrl, format, margin, 3, logoSize, logoSize);
+    } catch {
+      // Keep the branded text header if a stored logo cannot be rendered.
+    }
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(28, 43, 69);
+  doc.text(data.churchName || 'JOHIA Bankers', margin + logoSize + 3, 8);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6);
+  doc.setTextColor(116, 125, 139);
+  doc.text('WORSHIP TEAM SCHEDULE', margin + logoSize + 3, 12);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Staff report: may include draft or incomplete weeks.', margin, 18);
+  doc.setTextColor(0, 0, 0);
+}
+
 export function generateSchedulePDF(data: ScheduleForExport): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const margin = 12;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const margin = 10;
   const monthYear = new Date(data.year, data.month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const sortedServices = [...data.services].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  drawBrand(doc, data, margin);
 
   if (sortedServices.length === 0) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text(data.churchName || 'Worship Schedule', margin, margin + 8);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(CELL_FONT_SIZE);
-    doc.text('Note: This report may include draft or incomplete weeks.', margin, margin + 16);
+    doc.setTextColor(0, 0, 0);
     doc.setFontSize(10);
-    doc.text('No services found for the selected month.', margin, margin + 28);
+    doc.text('No services found for the selected month.', margin, 32);
     return doc;
   }
 
-  // The note makes the report's draft scope explicit without implying that a
-  // draft has been validated, published, or made visible to members.
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(CELL_FONT_SIZE);
-  doc.setTextColor(90, 90, 90);
-  doc.text('Staff report: may include draft or incomplete weeks.', margin, 10);
-  doc.setTextColor(0, 0, 0);
-
-  drawSingerTable(doc, {
+  const singerBottom = drawSingerTable(doc, {
     title: `${monthYear} Worship Team Singers`,
     services: sortedServices,
     margin,
+    startY: 21,
   });
 
-  doc.addPage('a4', 'landscape');
   drawInstrumentTable(doc, {
     title: `${monthYear} Worship Team Instrumentalists`,
     services: sortedServices,
     margin,
+    startY: singerBottom + 3,
   });
 
   return doc;
