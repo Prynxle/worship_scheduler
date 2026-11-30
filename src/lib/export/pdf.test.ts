@@ -122,7 +122,7 @@ describe('generateSchedulePDF', () => {
 
     expect(pdf).toContain('October 2026');
     expect(pdf).not.toContain('September 2026');
-    expect(pdf).toContain('Note: This report may include draft or incomplete weeks.');
+    expect(pdf).toContain('Staff report: may include draft or incomplete weeks.');
   });
 
   it('renders every active week in the selected month, not just one date', () => {
@@ -138,7 +138,7 @@ describe('generateSchedulePDF', () => {
     }
   });
 
-  it('draws the singers as the same date-by-role matrix as the instrumentalists', () => {
+  it('draws singers by service date and instrumentalists by instrument across dates', () => {
     const doc = generateSchedulePDF({
       month: 9,
       year: 2026,
@@ -157,9 +157,10 @@ describe('generateSchedulePDF', () => {
     });
     const pdf = Buffer.from(doc.output('arraybuffer') as ArrayBuffer).toString('latin1');
 
+    expect(pdf).toContain('October 2026 Worship Team Singers');
     expect(pdf).toContain('Worship Leader');
-    expect(pdf).toContain('Back-Up');
-    expect(pdf).toContain('Devotion');
+    expect(pdf).toContain('Back-up');
+    expect(pdf).toContain('* Devotion *');
     expect(pdf).toContain('Dhon Obniala');
     expect(pdf).toContain('Heidi Herrera');
     expect(pdf).toContain('Pia Santos');
@@ -168,6 +169,9 @@ describe('generateSchedulePDF', () => {
     expect(pdf).toContain('Guitar/s');
     expect(countOccurrences(pdf, 'Guitar')).toBe(1);
     expect(pdf).toContain('Drums');
+    expect(doc.getNumberOfPages()).toBe(2);
+    doc.setPage(2);
+    expect(doc.internal.pageSize.getWidth()).toBeGreaterThan(doc.internal.pageSize.getHeight());
   });
 
   it('does not crash and notes the empty period when there are no services', () => {
@@ -177,7 +181,7 @@ describe('generateSchedulePDF', () => {
 });
 
 describe('generateSchedulePDF layout', () => {
-  it('fits a short month on one page with no trailing blank page', () => {
+  it('fits both sample tables on separate pages without a trailing blank page', () => {
     const doc = generateSchedulePDF({
       month: 9,
       year: 2026,
@@ -192,13 +196,12 @@ describe('generateSchedulePDF layout', () => {
       ],
     });
 
-    expect(doc.getNumberOfPages()).toBe(1);
+    expect(doc.getNumberOfPages()).toBe(2);
   });
 
   it('sizes rows to wrapped long names and paginates instead of overlapping', () => {
-    // Well beyond a real month, on purpose: both matrices now hold only a
-    // handful of rows, so the wrapped-name rows have to be stacked deep enough
-    // to cross a page boundary before the difference is observable.
+    // Well beyond a real month, on purpose: wrapped names must grow table rows
+    // and paginate instead of overlapping the following service or instrument.
     const SERVICES = 20;
     const short = Array.from({ length: SERVICES }, (_, index) =>
       transformed(`short-${index}`, index + 1, index + 1, { leader: 'Feng Lim', backups: ['Beng Matubang'], devotion: 'Lom Del Luna' }),
@@ -215,9 +218,8 @@ describe('generateSchedulePDF layout', () => {
     const shortDoc = generateSchedulePDF({ month: 9, year: 2026, churchName: 'JOHIA Bankers', services: short });
     const longDoc = generateSchedulePDF({ month: 9, year: 2026, churchName: 'JOHIA Bankers', services: long });
 
-    // Rows grow with the wrapped lines, so the same month needs more pages --
-    // which is only true if the row height is driven by the wrap measurement.
-    expect(shortDoc.getNumberOfPages()).toBe(1);
+    // Rows grow with the wrapped lines, so the same month needs more pages.
+    expect(shortDoc.getNumberOfPages()).toBe(2);
     expect(longDoc.getNumberOfPages()).toBeGreaterThan(shortDoc.getNumberOfPages());
   });
 
