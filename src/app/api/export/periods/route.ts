@@ -6,12 +6,12 @@ import { requireStaff, getAdminClient } from '@/lib/auth/server';
  * The months this church can actually export, newest last, each with the
  * service weeks available in it.
  *
- * Only services that are `published` or `validated` are considered, because
- * `POST /api/export/pdf` refuses anything else. Building the picker from this
- * list means a period can never be selected that the export would reject, and
- * the year travels with the month instead of being assumed -- the previous
- * picker offered a rolling range of month NUMBERS, so two different years'
- * "September" were indistinguishable and the wrong period could be exported.
+ * Only services that are `published` or `validated` populate this discovery
+ * list; it is not an export filter. `POST /api/export/pdf` includes every active
+ * week in the selected month regardless of status. The year travels with the
+ * month instead of being assumed -- the previous picker offered a rolling range
+ * of month NUMBERS, so two different years' "September" were indistinguishable
+ * and the wrong period could be exported.
  *
  * The tenant is taken from `auth.churchId` ONLY; no client value participates.
  */
