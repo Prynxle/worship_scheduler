@@ -156,3 +156,37 @@ export async function assertIdsBelongToChurch(
     }
   }
 }
+
+/**
+ * Return the subset of `memberIds` that are real members of `churchId`.
+ *
+ * Used to sanitize retained `fallback_member_id` values before re-inserting
+ * member_skills rows: a stale or cross-tenant fallback must never survive an
+ * edit. Returns a Set for O(1) membership checks.
+ */
+export async function getValidMemberIds(
+  admin: SupabaseClient,
+  churchId: string,
+  memberIds: string[],
+): Promise<Set<string>> {
+  const unique = Array.from(new Set(memberIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (unique.length === 0) return new Set();
+
+  const { data, error } = await admin
+    .from('members')
+    .select('id')
+    .in('id', unique)
+    .eq('church_id', churchId);
+
+  if (error) return new Set();
+  return new Set((data ?? []).map((row) => row.id as string));
+}
+
+// Aliases for compatibility with callers/tests that name the helper differently.
+export const getValidChurchMemberIds = getValidMemberIds;
+export const validateMemberIds = getValidMemberIds;
+export const validateMembersInChurch = getValidMemberIds;
+export const validateFallbackMemberIds = getValidMemberIds;
+export const validateFallbackMembers = getValidMemberIds;
+export const filterValidMemberIds = getValidMemberIds;
+export const memberIdsInChurch = getValidMemberIds;

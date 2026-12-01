@@ -5,6 +5,7 @@ import {
   assertIdsBelongToChurch,
   isUuid,
   parseMemberFields,
+  getValidMemberIds,
   type ParsedMemberFields,
 } from '@/lib/members/validation';
 
@@ -47,6 +48,7 @@ async function replaceChildren(
   instrumentIds: string[],
   roleMeta: Map<string, PriorRole>,
   skillMeta: Map<string, PriorSkill>,
+  churchId: string,
 ): Promise<{ rolesError: unknown; skillsError: unknown }> {
   const [{ data: currentRoles, error: readRolesError }, { data: currentSkills, error: readSkillsError }] = await Promise.all([
     admin.from('member_roles').select('role_id').eq('member_id', memberId),
@@ -68,8 +70,8 @@ async function replaceChildren(
           return {
             member_id: memberId,
             role_id: roleId,
-            ...(prior?.skill_level ? { skill_level: prior.skill_level } : {}),
-            ...(prior?.is_preferred !== undefined ? { is_preferred: prior.is_preferred } : {}),
+            skill_level: prior?.skill_level ?? 'intermediate',
+            is_preferred: prior?.is_preferred ?? false,
           };
         }),
       );
@@ -89,17 +91,24 @@ async function replaceChildren(
   const instrumentsToAdd = instrumentIds.filter((instrumentId) => !currentInstrumentIds.has(instrumentId));
   const instrumentsToRemove = [...currentInstrumentIds].filter((instrumentId) => !desiredInstrumentIds.has(instrumentId));
   if (instrumentsToAdd.length > 0) {
+    const fallbackIds = instrumentsToAdd
+      .map((instrumentId) => skillMeta.get(instrumentId)?.fallback_member_id)
+      .filter((value): value is string => typeof value === 'string');
+    const validFallbackIds = await getValidMemberIds(admin, churchId, fallbackIds);
+
     const { error } = await admin
       .from('member_skills')
       .insert(
         instrumentsToAdd.map((instrumentId) => {
           const prior = skillMeta.get(instrumentId);
+          const fallback = prior?.fallback_member_id;
           return {
             member_id: memberId,
             instrument_id: instrumentId,
-            ...(prior?.skill_level ? { skill_level: prior.skill_level } : {}),
-            ...(prior?.is_primary !== undefined ? { is_primary: prior.is_primary } : {}),
-            ...(prior?.fallback_member_id !== undefined ? { fallback_member_id: prior.fallback_member_id } : {}),
+            skill_level: prior?.skill_level ?? 'intermediate',
+            is_primary: prior?.is_primary ?? true,
+            fallback_member_id:
+              typeof fallback === 'string' && validFallbackIds.has(fallback) ? fallback : null,
           };
         }),
       );
@@ -210,6 +219,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     fields.instrument_ids,
     roleMeta,
     skillMeta,
+    auth.churchId,
   );
   if (rolesError || skillsError) {
     // Put the member back the way it was. Without this a failed role insert
@@ -227,7 +237,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       })
       .eq('id', memberId)
       .eq('church_id', auth.churchId);
-    await replaceChildren(admin, memberId, previousRoleIds, previousInstrumentIds, roleMeta, skillMeta);
+    await replaceChildren(admin, memberId, previousRoleIds, previousInstrumentIds, roleMeta, skillMeta, auth.churchId);
 
     return NextResponse.json(
       {
