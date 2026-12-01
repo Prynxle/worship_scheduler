@@ -210,7 +210,7 @@ describe('PATCH /api/members/[id] — saving', () => {
       context(),
     );
     expect(response.status).toBe(200);
-    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID }]);
+    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID, skill_level: 'intermediate', is_preferred: false }]);
     expect(lastOpArgs('member_roles', 'in')).toEqual(['role_id', [OTHER_ROLE_ID]]);
     // Unchanged skills are not deleted and recreated as a side effect.
     expect(hasOp('member_skills', 'delete')).toBe(false);
@@ -290,7 +290,7 @@ describe('PATCH /api/members/[id] — saving', () => {
 
     await PATCH(patch({ full_name: 'Renamed', login_name: 'zedrick', role_ids: [ROLE_ID] }), context());
 
-    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID }]);
+    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID, skill_level: 'intermediate', is_preferred: false }]);
   });
 
   it('returns the reloaded member so the card updates in place', async () => {
@@ -344,7 +344,7 @@ describe('PATCH /api/members/[id] — rollback', () => {
     const roleInserts = clientCalls
       .filter((calls) => lastCall(calls, 'insert'))
       .map((calls) => lastCall(calls, 'insert')!.args[0]);
-    expect(roleInserts).toContainEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID }]);
+    expect(roleInserts).toContainEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID, skill_level: 'intermediate', is_preferred: false }]);
     expect(roleInserts).toHaveLength(1);
     expect(hasOp('member_roles', 'delete')).toBe(false);
   });
