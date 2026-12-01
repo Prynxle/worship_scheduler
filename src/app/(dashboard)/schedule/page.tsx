@@ -451,23 +451,27 @@ export default function SchedulePage() {
             <Badge variant="outline" className="gap-1.5"><CalendarDays className="h-3.5 w-3.5" />{schedules.length} {schedules.length === 1 ? 'service' : 'services'}</Badge>
           </CardHeader>
           <CardContent className="p-4 sm:p-6">
-            <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:gap-2 sm:text-[11px]">
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-2">{day}</div>)}
-            </div>
-            <div className="grid grid-cols-7 gap-0.5 sm:gap-2">
-              {calendarCells.map((day, index) => {
-                if (day === null) return <div key={`empty-${index}`} className="min-h-12 rounded-lg bg-muted/20 sm:min-h-20 sm:rounded-xl" aria-hidden="true" />;
-                const date = `${selectedMonth}-${String(day).padStart(2, '0')}`;
-                const service = schedules.find((item) => item.date.startsWith(date));
-                const selected = selectedDate === date;
-                return (
-                  <button key={date} type="button" aria-label={`${monthLabel} ${day}${service ? `, service schedule ${service.status}` : ''}`} aria-pressed={selected} onClick={() => setSelectedDate(date)} className={`relative flex min-h-12 flex-col items-center justify-start rounded-lg border p-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-20 sm:items-start sm:rounded-xl sm:p-2 sm:text-sm ${selected ? 'border-primary bg-primary text-primary-foreground' : service ? 'border-primary/20 bg-primary/5 hover:bg-primary/10' : 'border-transparent hover:border-border hover:bg-muted/50'}`}>
-                    <span className="font-medium tabular-nums">{day}</span>
-                    {service ? <span className={`mt-1 hidden max-w-full truncate rounded-full px-2 py-0.5 text-[10px] capitalize sm:block ${selected ? 'bg-primary-foreground/15' : service.status === 'published' ? 'bg-primary/15 text-primary' : service.status === 'validated' ? 'bg-accent/20 text-foreground' : 'bg-muted text-muted-foreground'}`}>{service.legacy_unscoped ? 'legacy' : service.status}</span> : null}
-                    {service ? <span className={`absolute bottom-1 h-1.5 w-1.5 rounded-full sm:hidden ${selected ? 'bg-primary-foreground' : 'bg-primary'}`} /> : null}
-                  </button>
-                );
-              })}
+            {/* Seven columns need ~336px to stay above 44px per day on phones;
+                scroll here instead of letting the page scroll sideways. */}
+            <div className="overflow-x-auto overscroll-x-contain">
+              <div className="grid min-w-[21rem] grid-cols-7 gap-0.5 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:gap-2 sm:text-[11px]">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-2">{day}</div>)}
+              </div>
+              <div className="grid min-w-[21rem] grid-cols-7 gap-0.5 sm:gap-2">
+                {calendarCells.map((day, index) => {
+                  if (day === null) return <div key={`empty-${index}`} className="min-h-12 rounded-lg bg-muted/20 sm:min-h-20 sm:rounded-xl" aria-hidden="true" />;
+                  const date = `${selectedMonth}-${String(day).padStart(2, '0')}`;
+                  const service = schedules.find((item) => item.date.startsWith(date));
+                  const selected = selectedDate === date;
+                  return (
+                    <button key={date} type="button" aria-label={`${monthLabel} ${day}${service ? `, service schedule ${service.status}` : ''}`} aria-pressed={selected} onClick={() => setSelectedDate(date)} className={`relative flex min-h-12 flex-col items-center justify-start rounded-lg border p-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-20 sm:items-start sm:rounded-xl sm:p-2 sm:text-sm ${selected ? 'border-primary bg-primary text-primary-foreground' : service ? 'border-primary/20 bg-primary/5 hover:bg-primary/10' : 'border-transparent hover:border-border hover:bg-muted/50'}`}>
+                      <span className="font-medium tabular-nums">{day}</span>
+                      {service ? <span className={`mt-1 hidden max-w-full truncate rounded-full px-2 py-0.5 text-[10px] capitalize sm:block ${selected ? 'bg-primary-foreground/15' : service.status === 'published' ? 'bg-primary/15 text-primary' : service.status === 'validated' ? 'bg-accent/20 text-foreground' : 'bg-muted text-muted-foreground'}`}>{service.legacy_unscoped ? 'legacy' : service.status}</span> : null}
+                      {service ? <span className={`absolute bottom-1 h-1.5 w-1.5 rounded-full sm:hidden ${selected ? 'bg-primary-foreground' : 'bg-primary'}`} /> : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-muted-foreground" />Draft</span>

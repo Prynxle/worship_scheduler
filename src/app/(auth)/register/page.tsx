@@ -23,19 +23,19 @@ export default function RegisterPage() {
           <form className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="name">Your Name</Label>
-              <Input id="name" placeholder="John Smith" />
+              <Input id="name" autoComplete="name" placeholder="John Smith" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="you@example.com" />
+              <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" placeholder="••••••••" />
+              <Input id="password" type="password" autoComplete="new-password" placeholder="••••••••" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="confirm-password">Confirm Password</Label>
-              <Input id="confirm-password" type="password" placeholder="••••••••" />
+              <Input id="confirm-password" type="password" autoComplete="new-password" placeholder="••••••••" />
             </div>
             <Button type="submit" className="w-full">
               Create Account
@@ -43,7 +43,7 @@ export default function RegisterPage() {
           </form>
           <div className="mt-6 text-center text-sm text-muted-foreground">
             Already have an account?{' '}
-            <Link href="/login" className="text-primary hover:underline">
+            <Link href="/login" className="inline-flex min-h-11 items-center text-primary hover:underline md:inline md:min-h-0">
               Sign in
             </Link>
           </div>

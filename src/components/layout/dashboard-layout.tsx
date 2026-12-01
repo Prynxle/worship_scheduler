@@ -65,7 +65,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           menuControlsId="mobile-navigation"
           menuButtonRef={menuButtonRef}
         />
-        <main className="flex-1 overflow-y-auto bg-background px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8">
+        <main className="flex-1 overflow-x-clip overflow-y-auto bg-background px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8">
           <div className="mx-auto w-full max-w-[1440px]">{children}</div>
         </main>
       </div>

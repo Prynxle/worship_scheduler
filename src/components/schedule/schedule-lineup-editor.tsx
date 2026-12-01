@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { isWorshipLeaderRoleName } from '@/lib/scheduling/role-classifier';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -125,14 +126,15 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
 
   return (
     <Dialog open={open} onOpenChange={requestClose}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Adjust service lineup</DialogTitle>
           <DialogDescription>Changes are checked against availability, ministry roles, assignment limits, and service requirements before they are saved.</DialogDescription>
         </DialogHeader>
         {/* Rendered at the top of the dialog, not beside the footer: the body
-            scrolls inside max-h-[90vh], so a refused save reported at the bottom
-            could sit below the fold and read as "nothing happened". */}
+            scrolls inside max-h-[calc(100dvh-2rem)], so a refused save reported
+            at the bottom could sit below the fold and read as "nothing
+            happened". */}
         {error ? <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         <div className="space-y-3">
           {rows.map((row, index) => (
@@ -178,14 +180,13 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
               unqualified leader, a duplicate role, or exceeding the monthly limit &mdash; is still refused.
             </p>
             {OVERRIDE_AXES.map((axis) => (
-              <div key={axis.key} className="flex items-start gap-2">
-                <input
+              <div key={axis.key} className="flex min-h-11 items-start gap-2">
+                <Checkbox
                   id={`schedule-override-${axis.key}`}
-                  type="checkbox"
-                  className="mt-1 h-4 w-4"
+                  className="mt-1"
                   checked={overrides[axis.key]}
                   aria-describedby={`schedule-override-${axis.key}-detail`}
-                  onChange={(event) => setOverrides((current) => ({ ...current, [axis.key]: event.target.checked }))}
+                  onCheckedChange={(checked) => setOverrides((current) => ({ ...current, [axis.key]: checked }))}
                 />
                 <div className="space-y-0.5">
                   <Label htmlFor={`schedule-override-${axis.key}`}>{axis.label}</Label>

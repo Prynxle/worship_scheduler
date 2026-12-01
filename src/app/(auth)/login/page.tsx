@@ -163,7 +163,7 @@ export default function LoginPage() {
                   tabIndex={loginMode === mode.id ? 0 : -1}
                   onClick={() => changeMode(mode.id)}
                   onKeyDown={handleTabKeyDown}
-                  className={`h-9 rounded-md text-sm font-medium transition-colors ${
+                  className={`h-11 rounded-md text-sm font-medium transition-colors md:h-9 ${
                     loginMode === mode.id
                       ? 'bg-[#d8b477] text-[#211a13]'
                       : 'text-[#b9aa96] hover:text-[#f6ead6]'

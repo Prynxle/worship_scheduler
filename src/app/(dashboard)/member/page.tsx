@@ -217,7 +217,7 @@ export default function MemberPage() {
               {availableWeeks.length ? <div className="grid gap-2 sm:grid-cols-2">
                 {availableWeeks.map((weekNumber) => (
                   <label key={weekNumber} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm transition-colors hover:bg-muted/50 has-[:checked]:border-primary/40 has-[:checked]:bg-primary/5">
-                    <input type="checkbox" className="h-4 w-4 accent-primary" checked={unavailableWeeks.includes(weekNumber)} onChange={(event) => setUnavailableWeeks((current) => event.target.checked ? [...current, weekNumber].sort((a, b) => a - b) : current.filter((week) => week !== weekNumber))} />
+                    <input type="checkbox" className="size-5 accent-primary" checked={unavailableWeeks.includes(weekNumber)} onChange={(event) => setUnavailableWeeks((current) => event.target.checked ? [...current, weekNumber].sort((a, b) => a - b) : current.filter((week) => week !== weekNumber))} />
                     <span>Week {weekNumber}<span className="ml-2 text-muted-foreground">{formatWeek(weekNumber, month, year)}</span></span>
                   </label>
                 ))}

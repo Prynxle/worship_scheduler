@@ -43,7 +43,7 @@ export default function SettingsPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <Label htmlFor="church-phone">Phone</Label>
-                  <Input id="church-phone" type="tel" placeholder="+1 (555) 123-4567" className="mt-1.5" />
+                  <Input id="church-phone" type="tel" inputMode="tel" placeholder="+1 (555) 123-4567" className="mt-1.5" />
                 </div>
                 <div>
                   <Label htmlFor="church-address">Address</Label>
@@ -82,16 +82,16 @@ export default function SettingsPage() {
                 </div>
               </div>
               <div className="space-y-3">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" defaultChecked className="rounded border-border bg-transparent" />
+                <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                  <input type="checkbox" defaultChecked className="size-5 rounded border-border bg-transparent" />
                   <span className="text-sm text-foreground">Enable fairness balancing</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" defaultChecked className="rounded border-border bg-transparent" />
+                <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                  <input type="checkbox" defaultChecked className="size-5 rounded border-border bg-transparent" />
                   <span className="text-sm text-foreground">Enable cooldown rule</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" defaultChecked className="rounded border-border bg-transparent" />
+                <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                  <input type="checkbox" defaultChecked className="size-5 rounded border-border bg-transparent" />
                   <span className="text-sm text-foreground">Enable leader rotation</span>
                 </label>
               </div>
@@ -108,20 +108,20 @@ export default function SettingsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" defaultChecked className="rounded border-border bg-transparent" />
+              <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                <input type="checkbox" defaultChecked className="size-5 rounded border-border bg-transparent" />
                 <span className="text-sm text-foreground">Assignment notifications</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" defaultChecked className="rounded border-border bg-transparent" />
+              <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                <input type="checkbox" defaultChecked className="size-5 rounded border-border bg-transparent" />
                 <span className="text-sm text-foreground">Conflict alerts</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" defaultChecked className="rounded border-border bg-transparent" />
+              <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                <input type="checkbox" defaultChecked className="size-5 rounded border-border bg-transparent" />
                 <span className="text-sm text-foreground">Schedule published</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" className="rounded border-border bg-transparent" />
+              <label className="flex min-h-11 items-center gap-2 cursor-pointer">
+                <input type="checkbox" className="size-5 rounded border-border bg-transparent" />
                 <span className="text-sm text-foreground">Weekly reminders</span>
               </label>
             </CardContent>

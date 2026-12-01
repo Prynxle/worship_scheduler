@@ -23,7 +23,7 @@ export default function ResetPasswordPage() {
           <form className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="you@example.com" />
+              <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" />
             </div>
             <Button type="submit" className="w-full">
               Send Reset Link
@@ -31,7 +31,7 @@ export default function ResetPasswordPage() {
           </form>
           <div className="mt-6 text-center text-sm text-muted-foreground">
             Remember your password?{' '}
-            <Link href="/login" className="text-primary hover:underline">
+            <Link href="/login" className="inline-flex min-h-11 items-center text-primary hover:underline md:inline md:min-h-0">
               Sign in
             </Link>
           </div>

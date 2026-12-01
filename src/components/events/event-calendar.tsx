@@ -402,7 +402,7 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
                 </SelectContent>
               </Select>
               <Select value={meridiem} onValueChange={(value) => setMeridiem((value === 'AM' ? 'AM' : 'PM'))} disabled={!timeValue}>
-                <SelectTrigger className="w-24">
+                <SelectTrigger className="w-20 shrink-0 sm:w-24">
                   <SelectValue placeholder="AM/PM" />
                 </SelectTrigger>
                 <SelectContent>
