@@ -36,7 +36,6 @@ export default function ExportsPage() {
   const [loadingPeriods, setLoadingPeriods] = useState(true);
   const [periodsError, setPeriodsError] = useState('');
   const [selectedPeriod, setSelectedPeriod] = useState('');
-  const [week, setWeek] = useState('all');
   const [error, setError] = useState('');
 
   async function authHeaders(): Promise<Record<string, string>> {
@@ -83,13 +82,12 @@ export default function ExportsPage() {
     setIsExporting(true);
     setError('');
     try {
+      // `period.month` is already 0-based, matching `services.month` and
+      // `POST /api/export/pdf`. Export always includes every week in the month.
       const payload: Record<string, unknown> = {
-        // `period.month` is already 0-based, matching `services.month` and
-        // `POST /api/export/pdf`.
         month: activePeriod.month,
         year: activePeriod.year,
       };
-      if (week !== 'all') payload.week_numbers = [parseInt(week, 10)];
       const res = await fetch('/api/export/pdf', {
         method: 'POST',
         headers: await authHeaders(),
@@ -138,19 +136,16 @@ export default function ExportsPage() {
             ) : (
               <>
                 <div>
-                  <label className="text-sm font-medium text-foreground">Month</label>
+                  <label className="text-sm font-medium text-foreground" htmlFor="export-period-month">Month</label>
                   <Select
                     value={activePeriodValue}
                     onValueChange={(value: string | null) => {
                       if (value) {
                         setSelectedPeriod(value);
-                        // The weeks belong to the month, so a stale week choice
-                        // must not survive a month change.
-                        setWeek('all');
                       }
                     }}
                   >
-                    <SelectTrigger className="mt-1.5 w-full">
+                    <SelectTrigger id="export-period-month" className="mt-1.5 w-full" aria-label="Select export month">
                       <SelectValue placeholder="Select month" />
                     </SelectTrigger>
                     <SelectContent>
@@ -161,21 +156,7 @@ export default function ExportsPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium text-foreground">Week</label>
-                  <Select value={week} onValueChange={(value: string | null) => setWeek(value || 'all')}>
-                    <SelectTrigger className="mt-1.5 w-full">
-                      <SelectValue placeholder="Select week" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Weeks</SelectItem>
-                      {(activePeriod?.weeks ?? []).map((w) => (
-                        <SelectItem key={w} value={w.toString()}>Week {w}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <p className="mt-2 text-xs text-muted-foreground">This picker lists months with validated or published services. The PDF includes every active week in that month, regardless of status.</p>
                 </div>
 
                 <div className="space-y-2">

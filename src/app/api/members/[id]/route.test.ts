@@ -210,8 +210,11 @@ describe('PATCH /api/members/[id] — saving', () => {
       context(),
     );
     expect(response.status).toBe(200);
-    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID }]);
-    expect(lastOpArgs('member_skills', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, instrument_id: INSTRUMENT_ID }]);
+    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID, skill_level: 'intermediate', is_preferred: false }]);
+    expect(lastOpArgs('member_roles', 'in')).toEqual(['role_id', [OTHER_ROLE_ID]]);
+    // Unchanged skills are not deleted and recreated as a side effect.
+    expect(hasOp('member_skills', 'delete')).toBe(false);
+    expect(hasOp('member_skills', 'insert')).toBe(false);
   });
 
   it('clears roles and instruments when the edit sends empty lists', async () => {
@@ -224,6 +227,7 @@ describe('PATCH /api/members/[id] — saving', () => {
     expect(hasOp('member_roles', 'delete')).toBe(true);
     expect(hasOp('member_skills', 'delete')).toBe(true);
     expect(lastOpArgs('member_roles', 'eq')).toEqual(['member_id', MEMBER_ID]);
+    expect(lastOpArgs('member_roles', 'in')).toEqual(['role_id', [OTHER_ROLE_ID]]);
     expect(lastOpArgs('member_roles', 'insert')).toBeUndefined();
     expect(lastOpArgs('member_skills', 'insert')).toBeUndefined();
   });
@@ -255,18 +259,25 @@ describe('PATCH /api/members/[id] — saving', () => {
       context(),
     );
 
-    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([
-      { member_id: MEMBER_ID, role_id: ROLE_ID, skill_level: 'advanced', is_preferred: true },
-    ]);
-    expect(lastOpArgs('member_skills', 'insert')?.[0]).toEqual([
-      {
-        member_id: MEMBER_ID,
-        instrument_id: INSTRUMENT_ID,
-        skill_level: 'expert',
-        is_primary: false,
-        fallback_member_id: MEMBER_ID,
-      },
-    ]);
+    expect(hasOp('member_roles', 'insert')).toBe(false);
+    expect(hasOp('member_roles', 'delete')).toBe(false);
+    expect(hasOp('member_skills', 'insert')).toBe(false);
+    expect(hasOp('member_skills', 'delete')).toBe(false);
+  });
+
+  it('does not update the member if its existing role snapshot cannot be read', async () => {
+    handlers['member_roles'] = () => ({ data: null, error: { message: 'read failed' } });
+
+    const response = await PATCH(
+      patch({ full_name: 'Renamed', login_name: 'zedrick', role_ids: [ROLE_ID] }),
+      context(),
+    );
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({
+      error: 'Could not load the member’s current roles and instruments.',
+    });
+    expect(lastOpArgs('members', 'update')).toBeUndefined();
   });
 
   it('lets a newly added role take the column defaults rather than copying another role attributes', async () => {
@@ -279,7 +290,7 @@ describe('PATCH /api/members/[id] — saving', () => {
 
     await PATCH(patch({ full_name: 'Renamed', login_name: 'zedrick', role_ids: [ROLE_ID] }), context());
 
-    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID }]);
+    expect(lastOpArgs('member_roles', 'insert')?.[0]).toEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID, skill_level: 'intermediate', is_preferred: false }]);
   });
 
   it('returns the reloaded member so the card updates in place', async () => {
@@ -328,13 +339,14 @@ describe('PATCH /api/members/[id] — rollback', () => {
     expect(updates[0]).toMatchObject({ full_name: 'Renamed' });
     expect(updates[1]).toMatchObject({ full_name: 'Zedrick Paul', login_name: 'zedrick', nickname: 'Zed' });
 
-    // ...and the original role reinstated, not the one that failed to insert.
+    // ...while the original role remains untouched and no delete was attempted.
     expect(updates[1]).not.toMatchObject({ full_name: 'Renamed' });
     const roleInserts = clientCalls
       .filter((calls) => lastCall(calls, 'insert'))
       .map((calls) => lastCall(calls, 'insert')!.args[0]);
-    expect(roleInserts).toContainEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID }]);
-    expect(roleInserts).toContainEqual([{ member_id: MEMBER_ID, role_id: OTHER_ROLE_ID }]);
+    expect(roleInserts).toContainEqual([{ member_id: MEMBER_ID, role_id: ROLE_ID, skill_level: 'intermediate', is_preferred: false }]);
+    expect(roleInserts).toHaveLength(1);
+    expect(hasOp('member_roles', 'delete')).toBe(false);
   });
 
   it('does not write the parent at all when the scope check fails', async () => {

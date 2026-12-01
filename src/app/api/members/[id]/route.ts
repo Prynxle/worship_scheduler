@@ -5,6 +5,7 @@ import {
   assertIdsBelongToChurch,
   isUuid,
   parseMemberFields,
+  getValidMemberIds,
   type ParsedMemberFields,
 } from '@/lib/members/validation';
 
@@ -34,24 +35,11 @@ interface PriorSkill {
 }
 
 /**
- * Replace this member's roles and instruments with exactly `roleIds` /
- * `instrumentIds`.
- *
- * Supabase REST cannot batch a delete and its inserts into one transaction, so
- * this is a delete-then-insert and there is a window where the member has
- * neither. The caller is expected to have snapshotted the previous sets first so
- * a failure can be undone; see `restoreChildren`. A member left with no roles
- * mid-request is strictly better than one left holding the WRONG roles, and the
- * window is a single round trip, but it is the reason the snapshot exists rather
- * than a tolerated edge case.
- *
- * `roleMeta` / `skillMeta` carry the per-row attributes of the ids that are
- * being kept. This is not an optimisation. The delete drops the old rows, and a
- * bare re-insert would fall back to the column defaults -- silently demoting an
- * `advanced` guitarist to `intermediate` and clearing `is_preferred` and the
- * `fallback_member_id` chain, all as a side effect of someone fixing a typo in a
- * name. Ids with no prior row simply take the defaults, which is what a newly
- * added role should get.
+ * Apply only the relation changes needed to reach `roleIds` / `instrumentIds`.
+ * Existing rows are left untouched; new rows use database defaults unless a
+ * snapshot is being restored after a failed update. The caller snapshots the
+ * prior rows so the parent and child changes can be restored if a later write
+ * fails.
  */
 async function replaceChildren(
   admin: ReturnType<typeof getAdminClient>,
@@ -60,32 +48,78 @@ async function replaceChildren(
   instrumentIds: string[],
   roleMeta: Map<string, PriorRole>,
   skillMeta: Map<string, PriorSkill>,
+  churchId: string,
 ): Promise<{ rolesError: unknown; skillsError: unknown }> {
-  const { error: deleteRolesError } = await admin.from('member_roles').delete().eq('member_id', memberId);
-  if (deleteRolesError) return { rolesError: deleteRolesError, skillsError: null };
+  const [{ data: currentRoles, error: readRolesError }, { data: currentSkills, error: readSkillsError }] = await Promise.all([
+    admin.from('member_roles').select('role_id').eq('member_id', memberId),
+    admin.from('member_skills').select('instrument_id').eq('member_id', memberId),
+  ]);
+  if (readRolesError) return { rolesError: readRolesError, skillsError: null };
+  if (readSkillsError) return { rolesError: null, skillsError: readSkillsError };
 
-  const { error: deleteSkillsError } = await admin.from('member_skills').delete().eq('member_id', memberId);
-  if (deleteSkillsError) return { rolesError: null, skillsError: deleteSkillsError };
-
-  if (roleIds.length > 0) {
+  const currentRoleIds = new Set(((currentRoles ?? []) as { role_id: string }[]).map((row) => row.role_id));
+  const desiredRoleIds = new Set(roleIds);
+  const rolesToAdd = roleIds.filter((roleId) => !currentRoleIds.has(roleId));
+  const rolesToRemove = [...currentRoleIds].filter((roleId) => !desiredRoleIds.has(roleId));
+  if (rolesToAdd.length > 0) {
     const { error } = await admin
       .from('member_roles')
       .insert(
-        roleIds.map((roleId) => ({ member_id: memberId, role_id: roleId, ...(roleMeta.get(roleId) ?? {}) })),
+        rolesToAdd.map((roleId) => {
+          const prior = roleMeta.get(roleId);
+          return {
+            member_id: memberId,
+            role_id: roleId,
+            skill_level: prior?.skill_level ?? 'intermediate',
+            is_preferred: prior?.is_preferred ?? false,
+          };
+        }),
       );
     if (error) return { rolesError: error, skillsError: null };
   }
+  if (rolesToRemove.length > 0) {
+    const { error } = await admin
+      .from('member_roles')
+      .delete()
+      .eq('member_id', memberId)
+      .in('role_id', rolesToRemove);
+    if (error) return { rolesError: error, skillsError: null };
+  }
 
-  if (instrumentIds.length > 0) {
+  const currentInstrumentIds = new Set(((currentSkills ?? []) as { instrument_id: string }[]).map((row) => row.instrument_id));
+  const desiredInstrumentIds = new Set(instrumentIds);
+  const instrumentsToAdd = instrumentIds.filter((instrumentId) => !currentInstrumentIds.has(instrumentId));
+  const instrumentsToRemove = [...currentInstrumentIds].filter((instrumentId) => !desiredInstrumentIds.has(instrumentId));
+  if (instrumentsToAdd.length > 0) {
+    const fallbackIds = instrumentsToAdd
+      .map((instrumentId) => skillMeta.get(instrumentId)?.fallback_member_id)
+      .filter((value): value is string => typeof value === 'string');
+    const validFallbackIds = await getValidMemberIds(admin, churchId, fallbackIds);
+
     const { error } = await admin
       .from('member_skills')
       .insert(
-        instrumentIds.map((instrumentId) => ({
-          member_id: memberId,
-          instrument_id: instrumentId,
-          ...(skillMeta.get(instrumentId) ?? {}),
-        })),
+        instrumentsToAdd.map((instrumentId) => {
+          const prior = skillMeta.get(instrumentId);
+          const fallback = prior?.fallback_member_id;
+          return {
+            member_id: memberId,
+            instrument_id: instrumentId,
+            skill_level: prior?.skill_level ?? 'intermediate',
+            is_primary: prior?.is_primary ?? true,
+            fallback_member_id:
+              typeof fallback === 'string' && validFallbackIds.has(fallback) ? fallback : null,
+          };
+        }),
       );
+    if (error) return { rolesError: null, skillsError: error };
+  }
+  if (instrumentsToRemove.length > 0) {
+    const { error } = await admin
+      .from('member_skills')
+      .delete()
+      .eq('member_id', memberId)
+      .in('instrument_id', instrumentsToRemove);
     if (error) return { rolesError: null, skillsError: error };
   }
 
@@ -147,6 +181,9 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   ]);
   const previousRoleRows = (priorRoles.data ?? []) as PriorRole[];
   const previousSkillRows = (priorSkills.data ?? []) as PriorSkill[];
+  if (priorRoles.error || priorSkills.error) {
+    return NextResponse.json({ error: 'Could not load the member’s current roles and instruments.' }, { status: 500 });
+  }
   const previousRoleIds = previousRoleRows.map((row) => row.role_id);
   const previousInstrumentIds = previousSkillRows.map((row) => row.instrument_id);
   const roleMeta = new Map(previousRoleRows.map((row) => [row.role_id, row]));
@@ -182,6 +219,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     fields.instrument_ids,
     roleMeta,
     skillMeta,
+    auth.churchId,
   );
   if (rolesError || skillsError) {
     // Put the member back the way it was. Without this a failed role insert
@@ -199,7 +237,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       })
       .eq('id', memberId)
       .eq('church_id', auth.churchId);
-    await replaceChildren(admin, memberId, previousRoleIds, previousInstrumentIds, roleMeta, skillMeta);
+    await replaceChildren(admin, memberId, previousRoleIds, previousInstrumentIds, roleMeta, skillMeta, auth.churchId);
 
     return NextResponse.json(
       {

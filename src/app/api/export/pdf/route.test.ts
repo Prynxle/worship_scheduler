@@ -49,7 +49,13 @@ function makeDeleteChain() {
   chain.then = (resolve: (value: unknown) => void) => resolve({ error: null });
   return chain;
 }
-const deleteFn = vi.fn(() => makeDeleteChain());
+let lastDeleteChain: Record<string, ReturnType<typeof vi.fn>>;
+function makeTrackedDeleteChain() {
+  const chain = makeDeleteChain();
+  lastDeleteChain = chain as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  return chain;
+}
+const deleteFn = vi.fn(() => makeTrackedDeleteChain());
 function mockAdmin() {
   getAdminClient.mockReturnValue({
     from: vi.fn((table: string) =>
@@ -115,15 +121,81 @@ describe('POST /api/export/pdf', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it('refuses to export when nothing is published or validated', async () => {
+  it('exports a draft-only month as a staff report', async () => {
     loadScheduleData.mockResolvedValue({
-      services: [storedService({ status: 'draft' })],
+      services: [storedService({ id: 'draft-1', status: 'draft' })],
       assignments: [],
       members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
     });
     const response = await callPost();
-    expect(response.status).toBe(400);
-    expect(insert).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/pdf');
+    expect(generateSchedulePDF.mock.calls[0][0].services).toHaveLength(1);
+    expect(generateSchedulePDF.mock.calls[0][0].services[0]).toMatchObject({ id: 'draft-1', status: 'draft' });
+    expect(insert).toHaveBeenCalled();
+  });
+
+  it('exports every active week regardless of draft/validated/published status', async () => {
+    loadScheduleData.mockResolvedValue({
+      services: [
+        storedService({ id: 'draft-3', week_number: 3, date: '2027-01-03', status: 'draft' }),
+        storedService({ id: 'validated-10', week_number: 10, date: '2027-01-10', status: 'validated' }),
+        storedService({ id: 'published-17', week_number: 17, date: '2027-01-17', status: 'published' }),
+      ],
+      assignments: [],
+      members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
+    });
+    const response = await callPost({ month: 0, year: 2027 });
+    expect(response.status).toBe(200);
+    expect(generateSchedulePDF).toHaveBeenCalledWith(
+      expect.objectContaining({
+        month: 0,
+        year: 2027,
+        services: [
+          expect.objectContaining({ id: 'draft-3' }),
+          expect.objectContaining({ id: 'validated-10' }),
+          expect.objectContaining({ id: 'published-17' }),
+        ],
+      }),
+    );
+    expect(lastInsertCall()).toMatchObject({
+      month: 0,
+      year: 2027,
+      week_numbers: null,
+      filename: 'schedule-1-2027.pdf',
+    });
+  });
+
+  it('returns a PDF for an empty month instead of a 400', async () => {
+    loadScheduleData.mockResolvedValue({
+      services: [],
+      assignments: [],
+      members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
+    });
+    const response = await callPost({ month: 0, year: 2027 });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/pdf');
+    expect((await response.arrayBuffer()).byteLength).toBe(6);
+    expect(generateSchedulePDF).toHaveBeenCalledWith(expect.objectContaining({ services: [] }));
+    expect(insert).toHaveBeenCalled();
+  });
+
+  it('excludes archived rows and amendments cannot duplicate a week', async () => {
+    loadScheduleData.mockResolvedValue({
+      services: [
+        storedService({ id: 'archived-original', week_number: 3, status: 'archived' }),
+        storedService({ id: 'amendment', week_number: 3, status: 'draft', revision_of: 'archived-original' }),
+        storedService({ id: 'archived-only', week_number: 4, date: '2026-10-11', status: 'archived' }),
+      ],
+      assignments: [],
+      members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
+    });
+    const response = await callPost();
+    expect(response.status).toBe(200);
+    expect(generateSchedulePDF.mock.calls[0][0].services).toEqual([
+      expect.objectContaining({ id: 'amendment', status: 'draft' }),
+    ]);
+    expect(lastInsertCall().week_numbers).toBeNull();
   });
 
   it('streams the PDF and persists a tenant-scoped export record', async () => {
@@ -143,22 +215,64 @@ describe('POST /api/export/pdf', () => {
       filename: 'schedule-10-2026.pdf',
       file_size: 6,
     });
+    expect(deleteFn).toHaveBeenCalled();
+    expect(lastDeleteChain.eq).toHaveBeenCalledWith('church_id', 'church-1');
+    expect(lastDeleteChain.eq).toHaveBeenCalledWith('month', 9);
+    expect(lastDeleteChain.eq).toHaveBeenCalledWith('year', 2026);
+    expect(lastDeleteChain.eq).toHaveBeenCalledWith('format', 'pdf');
+    expect(lastDeleteChain.is).toHaveBeenCalledWith('week_numbers', null);
     // The stored file survives a base64 round-trip back to the original bytes.
     expect(Buffer.from(String(record.file_data_base64), 'base64').byteLength).toBe(6);
   });
 
-  it('records the exported week numbers when a week filter is applied', async () => {
+  it('ignores legacy week_numbers and still exports the whole month with all-week metadata', async () => {
     loadScheduleData.mockResolvedValue({
       services: [
-        storedService({ id: 'w3', week_number: 3 }),
+        storedService({ id: 'w3', week_number: 3, date: '2026-10-04' }),
         storedService({ id: 'w4', week_number: 4, date: '2026-10-11' }),
       ],
       assignments: [],
-      members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
+      members: [],
+      roles: [],
+      instruments: [],
+      rules: [],
+      config: {},
+      monthlyAssignments: [],
     });
     const response = await callPost({ month: 9, year: 2026, week_numbers: [3] });
     expect(response.status).toBe(200);
-    expect(lastInsertCall().week_numbers).toEqual([3]);
+    expect(generateSchedulePDF).toHaveBeenCalledWith(
+      expect.objectContaining({
+        month: 9,
+        year: 2026,
+        services: expect.arrayContaining([
+          expect.objectContaining({ id: 'w3' }),
+          expect.objectContaining({ id: 'w4' }),
+        ]),
+      }),
+    );
+    expect(generateSchedulePDF.mock.calls[0][0].services).toHaveLength(2);
+    expect(lastInsertCall().week_numbers).toBeNull();
+  });
+
+  it('ignores legacy schedule_id and still exports the whole month', async () => {
+    loadScheduleData.mockResolvedValue({
+      services: [
+        storedService({ id: 'w3', week_number: 3, date: '2026-10-04' }),
+        storedService({ id: 'w4', week_number: 4, date: '2026-10-11' }),
+      ],
+      assignments: [],
+      members: [],
+      roles: [],
+      instruments: [],
+      rules: [],
+      config: {},
+      monthlyAssignments: [],
+    });
+    const response = await callPost({ month: 9, year: 2026, schedule_id: 'w3' });
+    expect(response.status).toBe(200);
+    expect(generateSchedulePDF.mock.calls[0][0].services).toHaveLength(2);
+    expect(lastInsertCall().week_numbers).toBeNull();
   });
 
   it('keeps the download working even when recording the export fails', async () => {

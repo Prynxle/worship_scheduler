@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireStaff, getAdminClient } from '@/lib/auth/server';
 import { generateSchedulePDF } from '@/lib/export/pdf';
+import { activeMonthServices } from '@/lib/scheduling/month-workflow';
 import { loadScheduleData } from '@/lib/scheduling/schedule-data';
 import { transformServiceAssignments } from '@/lib/scheduling/service-transform';
 
@@ -9,7 +10,7 @@ export async function POST(request: NextRequest) {
   if (auth instanceof Response) return auth;
 
   const body = await request.json().catch(() => null);
-  const { month, year, week_numbers, schedule_id } = body || {};
+  const { month, year } = body || {};
 
   if (
     typeof month !== 'number' || !Number.isInteger(month) || month < 0 || month > 11 ||
@@ -28,17 +29,13 @@ export async function POST(request: NextRequest) {
 
     const data = await loadScheduleData(auth.churchId, month, year);
 
-    const weekFilter = Array.isArray(week_numbers) && week_numbers.length > 0 ? new Set<number>(week_numbers) : null;
-
-    const transformed = data.services
-      .map((service) => transformServiceAssignments(service, data.assignments))
-      .filter((service) => service.status === 'published' || service.status === 'validated')
-      .filter((service) => !weekFilter || weekFilter.has(service.week_number))
-      .filter((service) => !schedule_id || service.id === schedule_id);
-
-    if (transformed.length === 0) {
-      return NextResponse.json({ error: 'No published or validated schedule found for the selected period.' }, { status: 400 });
-    }
+    // Export every active week in the selected month, including drafts. Reuse the
+    // month-workflow active set (drop archived rows, prefer amendments over their
+    // originals) so a report never duplicates a logical week. Legacy
+    // week_numbers/schedule_id fields are ignored: a stale client cannot narrow
+    // a month export to one week (issue #162).
+    const transformed = activeMonthServices(data.services)
+      .map((service) => transformServiceAssignments(service, data.assignments));
 
     let logoDataUrl: string | undefined;
     if (church?.logo_url) {
@@ -101,25 +98,19 @@ export async function POST(request: NextRequest) {
     // explicit base64 string (PostgREST does not decode JSON base64 into
     // bytea), mirroring the base64 logo handling above.
     //
-    // Dedup: remove any previously recorded export for the same church/month/
-    // year/week scope before inserting, so a repeated generation does not
-    // create duplicate PDF records. The coordinator can delete an export and
-    // regenerate it when needed. Recording stays non-fatal throughout.
-    const weekNumbers = weekFilter ? Array.from(weekFilter).sort((a, b) => a - b) : null;
+    // Dedup: remove any previously recorded all-month export for the same
+    // church/month/year before inserting, so a repeated generation does not
+    // create duplicate PDF records. week_numbers is always null because exports
+    // intentionally include every week for the selected month (issue #162).
     try {
-      let dedupQuery = admin
+      await admin
         .from('church_exports')
         .delete()
         .eq('church_id', auth.churchId)
         .eq('month', month)
         .eq('year', year)
-        .eq('format', 'pdf');
-      if (weekNumbers && weekNumbers.length > 0) {
-        dedupQuery = dedupQuery.eq('week_numbers', '{' + weekNumbers.join(',') + '}');
-      } else {
-        dedupQuery = dedupQuery.is('week_numbers', null);
-      }
-      await dedupQuery;
+        .eq('format', 'pdf')
+        .is('week_numbers', null);
     } catch (dedupError) {
       console.error('Failed to deduplicate schedule export:', dedupError);
     }
@@ -129,7 +120,7 @@ export async function POST(request: NextRequest) {
         created_by: auth.userId,
         month,
         year,
-        week_numbers: weekNumbers,
+        week_numbers: null,
         format: 'pdf',
         filename,
         file_size: fileBuffer.byteLength,
