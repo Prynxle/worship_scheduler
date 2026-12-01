@@ -104,47 +104,52 @@ export function EventCalendarGrid({
 
   return (
     <div className="event-calendar-fc p-3 sm:p-5">
-      <FullCalendar
-        ref={calendarRef}
-        plugins={[dayGridPlugin, interactionPlugin, classicThemePlugin]}
-        initialView="dayGridMonth"
-        initialDate={new Date(year, month, 1)}
-        headerToolbar={false}
-        height="auto"
-        timeZone="local"
-        dayMaxEvents={2}
-        events={fcEvents}
-        dayCellClass={(info) =>
-          cn('evc-cell', info.isOther && 'evc-out', toIso(info.date) === selectedDate && 'evc-selected')
-        }
-        dayCellTopClass={() => 'evc-top'}
-        dayCellTopInnerClass={() => 'evc-num-wrap'}
-        dayCellTopContent={(info: DayCellInfo) => (
-          <span className={cn('evc-daynum', info.isToday && 'evc-today', toIso(info.date) === selectedDate && 'evc-num-selected')}>
-            {info.dayNumberText}
-          </span>
-        )}
-        dayHeaderContent={(info: DayHeaderInfo) => <span className="evc-dow">{info.weekdayText}</span>}
-        eventClass={() => 'evc-event-slot'}
-        eventContent={(info: EventDisplayInfo) => (
-          <span className="evc-event">
-            <span className="evc-event-title">{info.event.title}</span>
-          </span>
-        )}
-        moreLinkClass={() => 'evc-more-static'}
-        moreLinkDidMount={(info) => {
-          info.el.tabIndex = -1;
-        }}
-        moreLinkContent={(info: MoreLinkInfo) => <span className="evc-more">+{info.num} more</span>}
-        dateClick={(info: DateClickInfo) => onSelectDate(info.date)}
-        eventClick={(info: EventClickInfo) =>
-          info.event.start
-            ? onSelectDate(info.event.start)
-            : onSelectDate(new Date(`${info.event.startStr.slice(0, 10)}T00:00:00`))
-        }
-        dayCellDidMount={handleDayCellMount}
-        dayCellWillUnmount={handleDayCellUnmount}
-      />
+      {/* The seven-day grid needs ~336px to give every day cell a 48px tap
+          target. Below that, scroll inside this container rather than letting
+          the page scroll horizontally. */}
+      <div className="overflow-x-auto overscroll-x-contain">
+        <FullCalendar
+          ref={calendarRef}
+          plugins={[dayGridPlugin, interactionPlugin, classicThemePlugin]}
+          initialView="dayGridMonth"
+          initialDate={new Date(year, month, 1)}
+          headerToolbar={false}
+          height="auto"
+          timeZone="local"
+          dayMaxEvents={2}
+          events={fcEvents}
+          dayCellClass={(info) =>
+            cn('evc-cell', info.isOther && 'evc-out', toIso(info.date) === selectedDate && 'evc-selected')
+          }
+          dayCellTopClass={() => 'evc-top'}
+          dayCellTopInnerClass={() => 'evc-num-wrap'}
+          dayCellTopContent={(info: DayCellInfo) => (
+            <span className={cn('evc-daynum', info.isToday && 'evc-today', toIso(info.date) === selectedDate && 'evc-num-selected')}>
+              {info.dayNumberText}
+            </span>
+          )}
+          dayHeaderContent={(info: DayHeaderInfo) => <span className="evc-dow">{info.weekdayText}</span>}
+          eventClass={() => 'evc-event-slot'}
+          eventContent={(info: EventDisplayInfo) => (
+            <span className="evc-event">
+              <span className="evc-event-title">{info.event.title}</span>
+            </span>
+          )}
+          moreLinkClass={() => 'evc-more-static'}
+          moreLinkDidMount={(info) => {
+            info.el.tabIndex = -1;
+          }}
+          moreLinkContent={(info: MoreLinkInfo) => <span className="evc-more">+{info.num} more</span>}
+          dateClick={(info: DateClickInfo) => onSelectDate(info.date)}
+          eventClick={(info: EventClickInfo) =>
+            info.event.start
+              ? onSelectDate(info.event.start)
+              : onSelectDate(new Date(`${info.event.startStr.slice(0, 10)}T00:00:00`))
+          }
+          dayCellDidMount={handleDayCellMount}
+          dayCellWillUnmount={handleDayCellUnmount}
+        />
+      </div>
     </div>
   );
 }

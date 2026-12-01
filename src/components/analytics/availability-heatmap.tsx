@@ -35,11 +35,11 @@ export function AvailabilityHeatmap({ data, month, year }: AvailabilityHeatmapPr
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(99px,1fr))] gap-2">
             {data.map((entry) => (
               <div
                 key={entry.week_number}
-                className={`rounded-lg p-4 text-center ${getIntensity(
+                className={`min-w-0 break-words rounded-lg p-4 text-center ${getIntensity(
                   entry.unavailable_count,
                   maxUnavailable
                 )}`}

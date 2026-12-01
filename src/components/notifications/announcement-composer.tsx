@@ -306,7 +306,7 @@ export function AnnouncementComposer({ onPublished }: AnnouncementComposerProps)
                   filteredMembers.map((member) => (
                     <label
                       key={member.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent/50"
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent/50"
                     >
                       <Checkbox
                         checked={selectedMemberIds.includes(member.id)}
@@ -328,7 +328,7 @@ export function AnnouncementComposer({ onPublished }: AnnouncementComposerProps)
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-border/70 pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/70 pt-4">
             <Button
               type="button"
               variant="outline"

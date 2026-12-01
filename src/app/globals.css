@@ -546,6 +546,13 @@
   .hero-subtitle {
     font-size: clamp(0.875rem, 2vw, 1.25rem);
   }
+  .sign-in-link,
+  .scripture-link {
+    display: inline-flex;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    align-items: center;
+  }
 }
 
 .hero-title:hover {
@@ -706,6 +713,12 @@
 .event-calendar-fc {
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+
+/* 7 x 48px keeps every day cell above the 44px touch minimum on phones. The
+   grid's wrapper scrolls horizontally when the viewport is narrower. */
+.event-calendar-fc .fc {
+  min-width: 21rem;
 }
 
 .event-calendar-fc .evc-cell {

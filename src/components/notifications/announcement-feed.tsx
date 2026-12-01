@@ -100,7 +100,7 @@ export function AnnouncementFeed() {
               key={item.id}
               type="button"
               onClick={() => openDetail(item)}
-              className={`flex w-full gap-3 border-b border-border/40 px-6 py-3 text-left last:border-b-0 hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-none ${item.is_read ? '' : 'bg-primary/[0.04]'}`}
+              className={`flex min-h-11 w-full gap-3 border-b border-border/40 px-6 py-3 text-left last:border-b-0 hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-none ${item.is_read ? '' : 'bg-primary/[0.04]'}`}
             >
               <span
                 aria-hidden

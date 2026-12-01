@@ -96,7 +96,7 @@ export function MemberFilters({
               {roles.map((role) => (
                 <label
                   key={role.id}
-                  className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50 has-[[data-checked]]:bg-primary/5"
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50 has-[[data-checked]]:bg-primary/5 md:min-h-9"
                 >
                   <Checkbox
                     checked={selectedRoleIds.includes(role.id)}
@@ -123,7 +123,7 @@ export function MemberFilters({
               {instruments.map((instrument) => (
                 <label
                   key={instrument.id}
-                  className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50 has-[[data-checked]]:bg-primary/5"
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50 has-[[data-checked]]:bg-primary/5 md:min-h-9"
                 >
                   <Checkbox
                     checked={selectedInstrumentIds.includes(instrument.id)}

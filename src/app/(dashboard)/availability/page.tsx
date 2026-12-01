@@ -342,7 +342,7 @@ export default function AvailabilityPage() {
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${person.status === 'approved' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
                     {person.status === 'approved' ? <Check className="h-4 w-4" /> : person.status === 'submitted' ? <Clock3 className="h-4 w-4" /> : <Users className="h-4 w-4" />}
                   </div>
-                  <button type="button" className="min-w-0 flex-1 basis-24 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setSelectedMember(person.id)}>
+                  <button type="button" className="min-h-11 min-w-0 flex-1 basis-24 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setSelectedMember(person.id)}>
                     <span className="block truncate text-sm font-medium">{person.full_name}</span>
                     <span className={`text-xs ${person.status === 'approved' ? 'text-primary' : person.status === 'revision_required' ? 'text-destructive' : 'text-muted-foreground'}`}>
                       {person.status === 'missing' ? 'Not submitted' : person.status === 'revision_required' ? 'Revision requested' : person.status === 'submitted' ? 'Awaiting review' : 'Approved'}
@@ -476,7 +476,7 @@ export default function AvailabilityPage() {
       {resetMessage ? (
         <div role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
           <p>{resetMessage}</p>
-          {resetLinkMonth ? <Link href={`/line-up-songs?month=${resetLinkMonth}`} className="mt-2 inline-block font-medium text-primary underline underline-offset-4">Open that month&apos;s song lineups</Link> : null}
+          {resetLinkMonth ? <Link href={`/line-up-songs?month=${resetLinkMonth}`} className="mt-2 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">Open that month&apos;s song lineups</Link> : null}
         </div>
       ) : null}
 

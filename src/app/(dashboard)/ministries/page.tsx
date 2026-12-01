@@ -84,7 +84,7 @@ export default function MinistriesPage() {
             <Button variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
               Try again
             </Button>
-            {error.includes('Sign in') && <Link className="text-sm text-primary underline" href="/login">Go to sign in</Link>}
+            {error.includes('Sign in') && <Link className="inline-flex min-h-11 items-center text-sm text-primary underline md:inline md:min-h-0" href="/login">Go to sign in</Link>}
           </div>
         </div>
       )}
