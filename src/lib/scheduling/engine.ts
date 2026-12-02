@@ -228,12 +228,30 @@ export class SchedulingEngine {
     if (this.isUnavailable(member, slot.weekNumber, slot.date)) return 'unavailable';
     const state = this.memberState.get(member.id);
     if (!state) return 'member state unavailable';
+    if (slot.isLeader && this.hasLeaderAssignmentThisWeek(member.id, slot.date)) return 'already assigned as worship leader this week';
     if (state.currentMonthAssignments >= (member.max_monthly_assignments || this.getRuleNumber('assignment_limit', 'default_max', 3))) return 'monthly limit reached';
     if (!this.context.config?.allows_dual_role && service.usedMemberIds.has(member.id)) return 'already assigned in this service';
     if (slot.kind === 'leader' && !member.roles?.some((role) => role.role?.is_active !== false && role.role && isWorshipLeaderRoleName(role.role.name))) return 'not qualified for Worship Leader';
     if (slot.kind === 'backup' && !member.roles?.some((role) => role.role?.is_active !== false && role.role && isBackupRoleName(role.role.name))) return 'not qualified for Backup';
     if (slot.kind === 'instrument' && !member.skills?.some((skill) => skill.instrument_id === slot.instrument?.id)) return `not qualified for ${slot.instrument?.name ?? 'instrument'}`;
     return null;
+  }
+
+  private hasLeaderAssignmentThisWeek(memberId: string, date: string): boolean {
+    const sundayFor = (value: string): string => {
+      const parsed = new Date(`${value}T00:00:00`);
+      parsed.setDate(parsed.getDate() - parsed.getDay());
+      return formatLocalDate(parsed);
+    };
+    const weekStart = sundayFor(date);
+    const historical = this.context.existing_assignments.some((assignment) =>
+      assignment.member_id === memberId && assignment.is_leader && assignment.service?.date &&
+      sundayFor(assignment.service.date) === weekStart
+    );
+    const generated = [...this.serviceStates.values()].some((service) => service.choices.some((choice) =>
+      choice.member.id === memberId && choice.slot.isLeader && sundayFor(choice.slot.date) === weekStart
+    ));
+    return historical || generated;
   }
 
   /**
