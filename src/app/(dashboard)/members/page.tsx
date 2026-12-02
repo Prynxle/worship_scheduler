@@ -101,9 +101,11 @@ export default function MembersPage() {
     void fetchMembers();
   }
 
-  // Temporarily keep the control in place while leaving member creation
-  // available for a future coordinator workflow change.
-  function handleAddMemberClick() {}
+  // The one dialog is opened for create by `addOpen` and for edit by
+  // `editingMember`. Do not add a second dialog root to handle creation.
+  function handleAddMemberClick() {
+    setAddOpen(true);
+  }
 
   const filters = {
     searchQuery: deferredSearchQuery,

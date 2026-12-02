@@ -192,7 +192,7 @@ export default function LoginPage() {
                       autoFocus
                       value={username}
                       onChange={(event) => setUsername(event.target.value)}
-                      placeholder="e.g. coordzed"
+                      placeholder="Ilagay ang iyong username, Kapatid!"
                       className="h-12 border-white/10 bg-black/20 text-base text-[#f6ead6] placeholder:text-[#8f8171] focus-visible:border-[#d8b477] focus-visible:ring-[#d8b477]/30"
                       required
                     />
