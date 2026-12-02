@@ -154,12 +154,15 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
 
   return (
     <Dialog open={open} onOpenChange={requestClose}>
-      <DialogContent className="flex min-h-0 min-w-0 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+      <DialogContent
+        className="flex min-h-0 min-w-0 max-h-[calc(100dvh-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0"
+        style={{ width: 'min(72rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)' }}
+      >
         <DialogHeader className="shrink-0 border-b px-4 py-4 pr-14 sm:px-8">
           <DialogTitle>Adjust service lineup</DialogTitle>
           <DialogDescription>{overrides.coordinator_override ? 'All scheduling checks are bypassed for this service. The decision and reason are recorded.' : 'Changes are checked against availability, ministry roles, assignment limits, and service requirements before they are saved.'}</DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-8 sm:py-6">
+        <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overscroll-contain px-4 py-4 sm:px-8 sm:py-6">
           {error ? <p role="alert" className="break-words rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
           {orderedRows.map(({ row }, index) => (
             <div key={row.key} className="space-y-2">
@@ -174,7 +177,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
                 >
                   <SelectTrigger id={`assignment-member-${index}`} className="w-full min-w-0">
                     <SelectValue className="min-w-0 truncate" placeholder="Choose member">
-                      {(value: string | null) => memberOptions.find((member) => member.id === value)?.full_name ?? 'Unknown member'}
+                      {memberOptions.find((member) => member.id === row.member_id)?.full_name ?? 'Unknown member'}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>{memberOptions.filter((member) => overrides.coordinator_override || member.status === 'active' || member.id === row.member_id).map((member) => <SelectItem key={member.id} value={member.id}>{member.full_name}{member.status === 'inactive' ? ' (inactive)' : ''}</SelectItem>)}</SelectContent>
@@ -196,7 +199,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
                   >
                     <SelectTrigger id={`assignment-role-${index}`} className="w-full min-w-0">
                       <SelectValue className="min-w-0 truncate" placeholder="Choose role">
-                        {(value: string | null) => roleOptions.find((role) => role.id === value)?.name ?? 'Unknown role'}
+                        {roleOptions.find((role) => role.id === row.role_id)?.name ?? 'Unknown role'}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>{roleOptions.map((role) => <SelectItem key={role.id} value={role.id}>{role.name ?? 'Unknown role'}</SelectItem>)}</SelectContent>
@@ -211,7 +214,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
                 >
                   <SelectTrigger id={`assignment-instrument-${index}`} className="w-full min-w-0">
                     <SelectValue className="min-w-0 truncate" placeholder="No instrument">
-                      {(value: string | null) => value === 'none' ? 'No instrument' : instrumentOptions.find((instrument) => instrument.id === value)?.name ?? 'Unknown instrument'}
+                      {row.instrument_id ? instrumentOptions.find((instrument) => instrument.id === row.instrument_id)?.name ?? 'Unknown instrument' : 'No instrument'}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent><SelectItem value="none">No instrument</SelectItem>{instrumentOptions.map((instrument) => <SelectItem key={instrument.id} value={instrument.id}>{instrument.name ?? 'Unknown instrument'}</SelectItem>)}</SelectContent>
