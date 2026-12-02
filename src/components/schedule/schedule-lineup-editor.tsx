@@ -162,7 +162,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
           <DialogTitle>Adjust service lineup</DialogTitle>
           <DialogDescription>{overrides.coordinator_override ? 'All scheduling checks are bypassed for this service. The decision and reason are recorded.' : 'Changes are checked against availability, ministry roles, assignment limits, and service requirements before they are saved.'}</DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overscroll-contain px-4 py-4 sm:px-8 sm:py-6">
+                <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overscroll-contain px-4 py-4 sm:px-8 sm:py-6">
           {error ? <p role="alert" className="break-words rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
           {orderedRows.map(({ row }, index) => (
             <div key={row.key} className="space-y-2">

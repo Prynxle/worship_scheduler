@@ -1,0 +1,457 @@
+- generic [ref=f4e1]:
+  - button "Open Next.js Dev Tools" [ref=f4e9] [cursor=pointer]
+  - alert [ref=f4e17]
+  - generic [aria-hidden] [ref=f4e57]:
+    - complementary [ref=f4e59]:
+      - link [ref=f4e869] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f4e62]:
+          - generic [ref=f4e63]: JOHIA Bankers
+          - generic [ref=f4e64]: Ministry operations
+      - navigation [ref=f4e870]:
+        - generic [ref=f4e66]:
+          - link [ref=f4e871] [cursor=pointer]:
+            - /url: /events
+            - generic [ref=f4e70]: Events
+          - link [ref=f4e872] [cursor=pointer]:
+            - /url: /announcements
+            - generic [ref=f4e75]: Announcements
+        - generic [ref=f4e76]:
+          - paragraph [ref=f4e77]: Workspace
+          - link [ref=f4e873] [cursor=pointer]:
+            - /url: /dashboard
+            - generic [ref=f4e86]: Overview
+          - link [ref=f4e874] [cursor=pointer]:
+            - /url: /schedule
+            - generic [ref=f4e91]: Schedule
+          - link [ref=f4e875] [cursor=pointer]:
+            - /url: /line-up-songs
+            - generic [ref=f4e97]: Line Up Songs
+          - link [ref=f4e876] [cursor=pointer]:
+            - /url: /members
+            - generic [ref=f4e104]: Members
+          - link [ref=f4e877] [cursor=pointer]:
+            - /url: /availability
+            - generic [ref=f4e110]: Availability
+          - link [ref=f4e878] [cursor=pointer]:
+            - /url: /ministries
+            - generic [ref=f4e116]: Ministries
+        - generic [ref=f4e117]:
+          - paragraph [ref=f4e118]: Insights
+          - link [ref=f4e879] [cursor=pointer]:
+            - /url: /analytics
+            - generic [ref=f4e123]: Analytics
+      - generic [ref=f4e124]:
+        - link [ref=f4e880] [cursor=pointer]:
+          - /url: /settings
+          - text: Settings
+        - generic [ref=f4e129]:
+          - generic [ref=f4e130]: CZ
+          - generic [ref=f4e131]:
+            - paragraph [ref=f4e132]: Coordinator Zedrick
+            - paragraph [ref=f4e133]: Coordinator
+        - button [ref=f4e881]: Sign out
+    - generic [ref=f4e135]:
+      - banner [ref=f4e136]:
+        - generic [ref=f4e138]:
+          - generic [ref=f4e139]:
+            - generic [ref=f4e140]: Workspace
+            - generic [ref=f4e143]: schedule
+          - heading [level=1] [ref=f4e882]: Worship Scheduler
+          - paragraph [ref=f4e145]: Manage your ministry schedules
+        - generic [ref=f4e146]:
+          - button [ref=f4e883]
+          - generic [ref=f4e149]:
+            - paragraph [ref=f4e150]: Monday, November 30
+            - paragraph [ref=f4e151]: Planning season
+      - main [ref=f4e152]:
+        - generic [ref=f4e188]:
+          - generic [ref=f4e190]:
+            - generic [ref=f4e191]:
+              - paragraph [ref=f4e192]: Worship coordination / monthly plan
+              - heading [level=1] [ref=f4e884]: Month Schedule
+              - paragraph [ref=f4e194]: Review availability, shape each service lineup, and publish only after the current schedule has been validated.
+            - generic [ref=f4e195]:
+              - generic [ref=f4e196]:
+                - text: Month and year
+                - generic [ref=f4e197]:
+                  - combobox [ref=f4e885]:
+                    - generic [ref=f4e199]: January
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f4e200]: "0"
+                  - combobox [ref=f4e886]:
+                    - generic [ref=f4e202]: "2027"
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f4e203]: "2027"
+              - generic [ref=f4e204]:
+                - button [disabled]: Regenerate drafts
+          - region [ref=f4e887]:
+            - generic [ref=f4e207]:
+              - generic [ref=f4e212]:
+                - paragraph [ref=f4e213]: Availability checkpoint · January 2027
+                - heading [level=2] [ref=f4e888]: Ready to generate
+                - paragraph [ref=f4e215]: 20 of 20 required members approved for Worship Team.
+              - generic [ref=f4e216]:
+                - paragraph [ref=f4e217]:
+                  - text: "20"
+                  - generic [ref=f4e218]: / 20
+                - paragraph [ref=f4e219]: approved submissions
+                - progressbar [ref=f4e889]
+            - generic [ref=f4e223]:
+              - generic [ref=f4e230]:
+                - paragraph [ref=f4e231]: 0 still to review
+                - paragraph [ref=f4e232]: 0 missing · 0 awaiting review · 0 need revision
+              - link [ref=f4e890] [cursor=pointer]:
+                - /url: /availability
+                - text: Review
+          - generic [ref=f4e260]:
+            - generic [ref=f4e261]:
+              - generic [ref=f4e262]:
+                - generic [ref=f4e263]:
+                  - paragraph [ref=f4e264]: Service dates
+                  - generic [ref=f4e265]: January 2027
+                - generic [ref=f4e266]: 5 services
+              - generic [ref=f4e267]:
+                - generic [ref=f4e268]:
+                  - generic [ref=f4e269]: Sun
+                  - generic [ref=f4e270]: Mon
+                  - generic [ref=f4e271]: Tue
+                  - generic [ref=f4e272]: Wed
+                  - generic [ref=f4e273]: Thu
+                  - generic [ref=f4e274]: Fri
+                  - generic [ref=f4e275]: Sat
+                - generic [ref=f4e276]:
+                  - button [ref=f4e891]:
+                    - generic [ref=f4e538]: "1"
+                  - button [ref=f4e892]:
+                    - generic [ref=f4e540]: "2"
+                  - button [pressed] [ref=f4e893]:
+                    - generic [ref=f4e542]: "3"
+                    - generic [ref=f4e543]: published
+                  - button [ref=f4e894]:
+                    - generic [ref=f4e545]: "4"
+                  - button [ref=f4e895]:
+                    - generic [ref=f4e547]: "5"
+                  - button [ref=f4e896]:
+                    - generic [ref=f4e549]: "6"
+                  - button [ref=f4e897]:
+                    - generic [ref=f4e551]: "7"
+                  - button [ref=f4e898]:
+                    - generic [ref=f4e553]: "8"
+                  - button [ref=f4e899]:
+                    - generic [ref=f4e555]: "9"
+                  - button [ref=f4e900]:
+                    - generic [ref=f4e557]: "10"
+                    - generic [ref=f4e558]: draft
+                  - button [ref=f4e901]:
+                    - generic [ref=f4e560]: "11"
+                  - button [ref=f4e902]:
+                    - generic [ref=f4e562]: "12"
+                  - button [ref=f4e903]:
+                    - generic [ref=f4e564]: "13"
+                  - button [ref=f4e904]:
+                    - generic [ref=f4e566]: "14"
+                  - button [ref=f4e905]:
+                    - generic [ref=f4e568]: "15"
+                  - button [ref=f4e906]:
+                    - generic [ref=f4e570]: "16"
+                  - button [ref=f4e907]:
+                    - generic [ref=f4e572]: "17"
+                    - generic [ref=f4e573]: draft
+                  - button [ref=f4e908]:
+                    - generic [ref=f4e575]: "18"
+                  - button [ref=f4e909]:
+                    - generic [ref=f4e577]: "19"
+                  - button [ref=f4e910]:
+                    - generic [ref=f4e579]: "20"
+                  - button [ref=f4e911]:
+                    - generic [ref=f4e581]: "21"
+                  - button [ref=f4e912]:
+                    - generic [ref=f4e583]: "22"
+                  - button [ref=f4e913]:
+                    - generic [ref=f4e585]: "23"
+                  - button [ref=f4e914]:
+                    - generic [ref=f4e587]: "24"
+                    - generic [ref=f4e588]: draft
+                  - button [ref=f4e915]:
+                    - generic [ref=f4e590]: "25"
+                  - button [ref=f4e916]:
+                    - generic [ref=f4e592]: "26"
+                  - button [ref=f4e917]:
+                    - generic [ref=f4e594]: "27"
+                  - button [ref=f4e918]:
+                    - generic [ref=f4e596]: "28"
+                  - button [ref=f4e919]:
+                    - generic [ref=f4e598]: "29"
+                  - button [ref=f4e920]:
+                    - generic [ref=f4e600]: "30"
+                  - button [ref=f4e921]:
+                    - generic [ref=f4e602]: "31"
+                    - generic [ref=f4e603]: draft
+                - generic [ref=f4e343]:
+                  - generic [ref=f4e344]: Draft
+                  - generic [ref=f4e346]: Validated
+                  - generic [ref=f4e348]: Published
+                  - generic [ref=f4e350]: No service
+            - generic [ref=f4e352]:
+              - generic [ref=f4e353]:
+                - paragraph [ref=f4e354]: Selected Sunday
+                - generic [ref=f4e355]: Sunday, January 3
+              - generic [ref=f4e357]:
+                - generic [ref=f4e610]:
+                  - generic [ref=f4e611]: Service status
+                  - generic [ref=f4e612]: published
+                - generic [ref=f4e614]:
+                  - paragraph [ref=f4e615]: Worship leader
+                  - paragraph [ref=f4e616]: Marilyn Bautista Alfuen
+                - generic [ref=f4e617]:
+                  - paragraph [ref=f4e618]: Back Up
+                  - generic [ref=f4e619]:
+                    - generic [ref=f4e620]: Buenafe Obniala
+                    - generic [ref=f4e621]: Amirah Hechanova Cruz
+                    - generic [ref=f4e622]: Beng Matubang
+                - generic [ref=f4e623]:
+                  - paragraph [ref=f4e624]: Instrumentalist
+                  - generic [ref=f4e625]:
+                    - generic [ref=f4e626]:
+                      - generic [ref=f4e627]: Drums
+                      - generic [ref=f4e628]: Leander Simone
+                    - generic [ref=f4e629]:
+                      - generic [ref=f4e630]: Piano
+                      - generic [ref=f4e631]: Kass Banawa
+                    - generic [ref=f4e632]:
+                      - generic [ref=f4e633]: Bass
+                      - generic [ref=f4e634]: Dhon Obniala
+                    - generic [ref=f4e635]:
+                      - generic [ref=f4e636]: Guitar
+                      - generic [ref=f4e637]: Faith David
+                    - generic [ref=f4e638]:
+                      - generic [ref=f4e639]: Guitar
+                      - generic [ref=f4e640]: Ivan Alipor
+                    - generic [ref=f4e641]:
+                      - generic [ref=f4e642]: Devotion
+                      - generic [ref=f4e643]: Kass Banawa
+          - region [ref=f4e922]:
+            - generic [ref=f4e363]:
+              - generic [ref=f4e364]:
+                - paragraph [ref=f4e365]: Monthly lineups
+                - heading [level=2] [ref=f4e923]: Every service, at a glance
+              - generic [ref=f4e367]:
+                - generic [ref=f4e924]: draft
+                - generic [ref=f4e648]: 1 published · 0 validated · 4 draft
+                - button [active] [ref=f4e925]: Export PDF
+                - button [ref=f4e926]: Create amendment
+                - textbox [ref=f4e927]:
+                  - /placeholder: Search assigned members
+            - status [ref=f4e650]: 2 services still have unfilled positions (Week 2, Week 3). Gaps must be filled before a service can be validated or published.
+            - tablist [ref=f4e371]:
+              - tab [selected] [ref=f4e928]:
+                - text: All
+                - generic [ref=f4e373]: "5"
+              - tab [ref=f4e929]:
+                - text: Draft
+                - generic [ref=f4e375]: "4"
+              - tab [ref=f4e930]:
+                - text: Validated
+                - generic [ref=f4e377]: "0"
+              - tab [ref=f4e931]:
+                - text: Published
+                - generic [ref=f4e379]: "1"
+            - generic [ref=f4e656]:
+              - generic [ref=f4e661]:
+                - generic [ref=f4e663]:
+                  - generic [ref=f4e664]:
+                    - generic [ref=f4e665]: "1"
+                    - generic [ref=f4e667]:
+                      - generic [ref=f4e668]: Week 1
+                      - paragraph [ref=f4e669]: Sunday, January 3
+                  - generic [ref=f4e670]:
+                    - generic [ref=f4e671]: published
+                    - button [ref=f4e932]
+                - generic [ref=f4e674]:
+                  - generic [ref=f4e675]:
+                    - generic [ref=f4e676]: MBA
+                    - generic [ref=f4e680]:
+                      - generic [ref=f4e681]: Worship Leader
+                      - generic [ref=f4e682]: Marilyn Bautista Alfuen
+                  - generic [ref=f4e683]:
+                    - generic [ref=f4e684]: Backup Singers
+                    - generic [ref=f4e685]:
+                      - generic [ref=f4e686]: Buenafe Obniala
+                      - generic [ref=f4e687]: Amirah Hechanova Cruz
+                      - generic [ref=f4e688]: Beng Matubang
+                  - generic [ref=f4e689]:
+                    - generic [ref=f4e690]: Instrumentalists
+                    - generic [ref=f4e691]:
+                      - generic [ref=f4e692]: "Drums: Leander Simone"
+                      - generic [ref=f4e693]: "Piano: Kass Banawa"
+                      - generic [ref=f4e694]: "Bass: Dhon Obniala"
+                      - generic [ref=f4e695]: "Guitar: Faith David"
+                      - generic [ref=f4e696]: "Guitar: Ivan Alipor"
+                  - generic [ref=f4e697]:
+                    - generic [ref=f4e698]: Devotion
+                    - generic [ref=f4e699]: Kass Banawa
+              - generic [ref=f4e704]:
+                - generic [ref=f4e706]:
+                  - generic [ref=f4e707]:
+                    - generic [ref=f4e708]: "2"
+                    - generic [ref=f4e710]:
+                      - generic [ref=f4e711]: Week 2
+                      - paragraph [ref=f4e712]: Sunday, January 10
+                  - generic [ref=f4e713]:
+                    - generic [ref=f4e714]: draft
+                    - button [ref=f4e933]
+                - generic [ref=f4e717]:
+                  - generic [ref=f4e718]:
+                    - generic [ref=f4e719]: PG
+                    - generic [ref=f4e723]:
+                      - generic [ref=f4e724]: Worship Leader
+                      - generic [ref=f4e725]: Princess Gangano
+                  - generic [ref=f4e726]:
+                    - generic [ref=f4e727]: Backup Singers
+                    - generic [ref=f4e728]:
+                      - generic [ref=f4e729]: Janet Alipor
+                      - generic [ref=f4e730]: Samuel Remolano
+                      - generic [ref=f4e731]: Kai Banawa
+                  - generic [ref=f4e732]:
+                    - generic [ref=f4e733]: Instrumentalists
+                    - generic [ref=f4e734]:
+                      - generic [ref=f4e735]: "Piano: Zedrick Espiritu"
+                      - generic [ref=f4e736]: "Bass: Caleb Obniala"
+                      - generic [ref=f4e737]: "Guitar: Mat Banawa"
+                      - generic [ref=f4e738]: "Guitar: Ivan Alipor"
+                  - generic [ref=f4e739]:
+                    - generic [ref=f4e740]: Devotion
+                    - generic [ref=f4e741]: Caleb Obniala
+              - generic [ref=f4e746]:
+                - generic [ref=f4e748]:
+                  - generic [ref=f4e749]:
+                    - generic [ref=f4e750]: "3"
+                    - generic [ref=f4e752]:
+                      - generic [ref=f4e753]: Week 3
+                      - paragraph [ref=f4e754]: Sunday, January 17
+                  - generic [ref=f4e755]:
+                    - generic [ref=f4e756]: draft
+                    - button [ref=f4e934]
+                - generic [ref=f4e759]:
+                  - generic [ref=f4e760]:
+                    - generic [ref=f4e761]: BO
+                    - generic [ref=f4e765]:
+                      - generic [ref=f4e766]: Worship Leader
+                      - generic [ref=f4e767]: Buenafe Obniala
+                  - generic [ref=f4e768]:
+                    - generic [ref=f4e769]: Backup Singers
+                    - generic [ref=f4e770]:
+                      - generic [ref=f4e771]: Samuel Remolano
+                      - generic [ref=f4e772]: Heidi Herrera
+                      - generic [ref=f4e773]: Maricar Cariso
+                  - generic [ref=f4e774]:
+                    - generic [ref=f4e775]: Instrumentalists
+                    - generic [ref=f4e776]:
+                      - generic [ref=f4e777]: "Piano: Chelzy Obniala"
+                      - generic [ref=f4e778]: "Guitar: Kai Banawa"
+                      - generic [ref=f4e779]: "Bass: Lom Del Luna"
+                      - generic [ref=f4e780]: "Guitar: Faith David"
+                  - generic [ref=f4e781]:
+                    - generic [ref=f4e782]: Devotion
+                    - generic [ref=f4e783]: Lom Del Luna
+              - generic [ref=f4e788]:
+                - generic [ref=f4e790]:
+                  - generic [ref=f4e791]:
+                    - generic [ref=f4e792]: "4"
+                    - generic [ref=f4e794]:
+                      - generic [ref=f4e795]: Week 4
+                      - paragraph [ref=f4e796]: Sunday, January 24
+                  - generic [ref=f4e797]:
+                    - generic [ref=f4e798]: draft
+                    - button [ref=f4e935]
+                - generic [ref=f4e801]:
+                  - generic [ref=f4e802]:
+                    - generic [ref=f4e803]: AHC
+                    - generic [ref=f4e807]:
+                      - generic [ref=f4e808]: Worship Leader
+                      - generic [ref=f4e809]: Amirah Hechanova Cruz
+                  - generic [ref=f4e810]:
+                    - generic [ref=f4e811]: Backup Singers
+                    - generic [ref=f4e812]:
+                      - generic [ref=f4e813]: Marilyn Bautista Alfuen
+                      - generic [ref=f4e814]: Princess Gangano
+                      - generic [ref=f4e815]: Chelzy Obniala
+                  - generic [ref=f4e816]:
+                    - generic [ref=f4e817]: Instrumentalists
+                    - generic [ref=f4e818]:
+                      - generic [ref=f4e819]: "Drums: Leander Simone"
+                      - generic [ref=f4e820]: "Piano: Zedrick Espiritu"
+                      - generic [ref=f4e821]: "Guitar: Ivan Alipor"
+                      - generic [ref=f4e822]: "Bass: Dhon Obniala"
+                  - generic [ref=f4e823]:
+                    - generic [ref=f4e824]: Devotion
+                    - generic [ref=f4e825]: Amirah Hechanova Cruz
+              - generic [ref=f4e830]:
+                - generic [ref=f4e832]:
+                  - generic [ref=f4e833]:
+                    - generic [ref=f4e834]: "5"
+                    - generic [ref=f4e836]:
+                      - generic [ref=f4e837]: Week 5
+                      - paragraph [ref=f4e838]: Sunday, January 31
+                  - generic [ref=f4e839]:
+                    - generic [ref=f4e840]: draft
+                    - button [ref=f4e936]
+                - generic [ref=f4e843]:
+                  - generic [ref=f4e844]:
+                    - generic [ref=f4e845]: HH
+                    - generic [ref=f4e849]:
+                      - generic [ref=f4e850]: Worship Leader
+                      - generic [ref=f4e851]: Heidi Herrera
+                  - generic [ref=f4e852]:
+                    - generic [ref=f4e853]: Backup Singers
+                    - generic [ref=f4e854]:
+                      - generic [ref=f4e855]: Beng Matubang
+                      - generic [ref=f4e856]: Maricar Cariso
+                      - generic [ref=f4e857]: Janet Alipor
+                  - generic [ref=f4e858]:
+                    - generic [ref=f4e859]: Instrumentalists
+                    - generic [ref=f4e860]:
+                      - generic [ref=f4e861]: "Drums: Leander Simone"
+                      - generic [ref=f4e862]: "Piano: Chelzy Obniala"
+                      - generic [ref=f4e863]: "Bass: Mat Banawa"
+                      - generic [ref=f4e864]: "Guitar: Kai Banawa"
+                      - generic [ref=f4e865]: "Guitar: Faith David"
+                  - generic [ref=f4e866]:
+                    - generic [ref=f4e867]: Devotion
+                    - generic [ref=f4e868]: Beng Matubang
+            - generic [ref=f4e386]:
+              - generic [ref=f4e387]:
+                - generic [ref=f4e388]:
+                  - paragraph [ref=f4e389]: Print & share
+                  - generic [ref=f4e390]: Recent exports
+                - generic [ref=f4e391]: Latest 2 across all months
+              - list [ref=f4e393]:
+                - listitem [ref=f4e394]:
+                  - generic [ref=f4e400]:
+                    - generic [ref=f4e401]: schedule-1-2027.pdf
+                    - generic [ref=f4e402]: January 2027 · All weeks · 985.8 KB · 11/30/2026, 11:10:32 PM
+                  - generic [ref=f4e403]:
+                    - button [ref=f4e937]: Download
+                    - button [ref=f4e938]
+                - listitem [ref=f4e406]:
+                  - generic [ref=f4e412]:
+                    - generic [ref=f4e413]: schedule-10-2026.pdf
+                    - generic [ref=f4e414]: October 2026 · All weeks · 994.3 KB · 10/20/2026, 10:59:33 AM
+                  - generic [ref=f4e415]:
+                    - button [ref=f4e939]: Download
+                    - button [ref=f4e940]
+  - dialog "Export PDF" [ref=f4e944]:
+    - generic [ref=f4e945]:
+      - heading "Export PDF" [level=2] [ref=f4e946]
+      - paragraph [ref=f4e947]: Export every week for the selected month. January 2027 is currently selected.
+    - generic [ref=f4e949]:
+      - text: Month
+      - combobox "Select export month" [ref=f4e950]:
+        - generic [ref=f4e951]: 2027-01
+        - img [aria-hidden]: ▼
+      - textbox [aria-hidden] [ref=f4e952]: 2027-01
+    - generic [ref=f4e953]:
+      - button "Cancel" [ref=f4e954]
+      - button "Export" [ref=f4e955]
+    - button "Close" [ref=f4e956]

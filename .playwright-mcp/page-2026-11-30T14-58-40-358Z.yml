@@ -1,0 +1,45 @@
+- generic [active] [ref=f1e1]:
+  - button "Open Next.js Dev Tools" [ref=f1e20] [cursor=pointer]
+  - alert [ref=f1e24]
+  - generic [ref=f1e26]:
+    - banner [ref=f1e27]:
+      - generic [ref=f1e28]:
+        - button "Open navigation" [ref=f1e29]
+        - generic [ref=f1e30]:
+          - generic [ref=f1e31]:
+            - generic [ref=f1e32]: Workspace
+            - generic [ref=f1e35]: exports
+          - heading "Worship Scheduler" [level=1] [ref=f1e36]
+          - paragraph [ref=f1e37]: Manage your ministry schedules
+      - generic [ref=f1e38]:
+        - button "Notifications" [ref=f1e39]
+        - generic [ref=f1e41]:
+          - paragraph [ref=f1e42]: Monday, November 30
+          - paragraph [ref=f1e43]: Planning season
+    - main [ref=f1e44]:
+      - generic [ref=f1e46]:
+        - generic [ref=f1e48]:
+          - heading "Exports" [level=2] [ref=f1e49]
+          - paragraph [ref=f1e50]: Export schedules for printing and sharing
+        - generic [ref=f1e51]:
+          - generic [ref=f1e52]:
+            - generic [ref=f1e53]: Export Schedule
+            - generic [ref=f1e59]:
+              - generic [ref=f1e65]:
+                - generic [ref=f1e66]: PDF Document
+                - generic [ref=f1e67]: High-quality PDF for printing or sharing
+              - button "Export" [ref=f1e68]
+          - generic [ref=f1e69]:
+            - generic [ref=f1e70]: Select Schedule
+            - generic [ref=f1e74]:
+              - generic [ref=f1e75]:
+                - text: Month
+                - combobox "Select export month" [ref=f1e76]:
+                  - generic [ref=f1e77]: 2027-0
+                  - img [aria-hidden]: ▼
+                - textbox [aria-hidden] [ref=f1e78]: 2027-0
+                - paragraph [ref=f1e79]: Exports always include every published or validated week in the selected month.
+              - generic [ref=f1e80]:
+                - text: Format
+                - generic [ref=f1e81]: A4 Portrait (PDF)
+              - button "Generate Export" [ref=f1e82]

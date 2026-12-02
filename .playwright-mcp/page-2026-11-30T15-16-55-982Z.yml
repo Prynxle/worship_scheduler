@@ -1,0 +1,30 @@
+- generic [ref=f4e1]:
+  - button "Open Next.js Dev Tools" [ref=f4e9] [cursor=pointer]
+  - alert [ref=f4e17]
+  - main [ref=f4e18]:
+    - generic [ref=f4e19]:
+      - generic [ref=f4e20]: JOHIA Bankers
+      - generic [ref=f4e22]:
+        - paragraph [ref=f4e23]: JOHIA BANKERS - WORSHIP TEAM
+        - heading "Whatever you do, work at it with all your heart, as working for the Lord." [level=1] [ref=f4e24]:
+          - generic [ref=f4e25]: Whatever you do, work at it
+          - generic [ref=f4e26]: with all your heart,
+          - generic [ref=f4e27]: as working for the Lord.
+        - paragraph [ref=f4e28]: Colossians 3:23 (NIV)
+      - generic [ref=f4e29]: A shared space for the whole team
+    - generic [ref=f4e35]:
+      - generic [ref=f4e36]:
+        - paragraph [ref=f4e37]: Welcome, Kapatid!
+        - generic [ref=f4e38]: What should we call you?
+        - generic [ref=f4e39]: Are you a member yet?
+        - tablist "Sign-in type" [ref=f4e40]:
+          - tab "Member" [selected] [ref=f4e41]
+          - tab "Coordinator" [ref=f4e42]
+      - generic [ref=f4e43]:
+        - generic [ref=f4e44]:
+          - tabpanel "Member" [ref=f4e45]:
+            - generic [ref=f4e46]: Your name
+            - textbox "Your name" [active] [ref=f4e47]:
+              - /placeholder: Ilagay ang iyong unang pangalan, Kapatid!
+          - button "Enter workspace" [disabled]
+        - paragraph [ref=f4e48]: If you are having problems, please contact Zedrick, Kapatid!

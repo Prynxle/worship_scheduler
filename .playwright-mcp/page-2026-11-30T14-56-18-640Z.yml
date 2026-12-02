@@ -1,0 +1,40 @@
+- generic [active] [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e26] [cursor=pointer]
+  - alert [ref=e38]
+  - generic [ref=e40]:
+    - banner [ref=e41]:
+      - generic [ref=e42]:
+        - button "Open navigation" [ref=e43]
+        - generic [ref=e44]:
+          - generic [ref=e45]:
+            - generic [ref=e46]: Workspace
+            - generic [ref=e49]: dashboard
+          - heading "Worship Scheduler" [level=1] [ref=e50]
+          - paragraph [ref=e51]: Manage your ministry schedules
+      - generic [ref=e52]:
+        - button "Notifications" [ref=e53]
+        - generic [ref=e55]:
+          - paragraph [ref=e56]: Monday, November 30
+          - paragraph [ref=e57]: Planning season
+    - main [ref=e58]:
+      - generic [ref=e60]:
+        - generic [ref=e62]:
+          - generic [ref=e63]:
+            - generic [ref=e64]: Sunday service planning
+            - heading "Welcome to your ministry overview" [level=2] [ref=e68]
+            - paragraph [ref=e69]: Review your ministry roster and prepare upcoming services from the schedule workspace.
+          - link "New schedule" [ref=e70] [cursor=pointer]:
+            - /url: /schedule
+        - generic [ref=e71]:
+          - generic [ref=e73]:
+            - generic [ref=e74]:
+              - heading "Schedule services" [level=3] [ref=e78]
+              - paragraph [ref=e79]: Generate, review, validate, and publish ministry schedules.
+            - link "Open schedule" [ref=e80] [cursor=pointer]:
+              - /url: /schedule
+          - generic [ref=e82]:
+            - generic [ref=e83]:
+              - heading "Manage your roster" [level=3] [ref=e90]
+              - paragraph [ref=e91]: View members, roles, and submitted availability.
+            - link "Open members" [ref=e92] [cursor=pointer]:
+              - /url: /members

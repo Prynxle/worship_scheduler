@@ -1,0 +1,20 @@
+- generic [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - generic [ref=e6]: JOHIA Bankers
+        - paragraph [ref=e9]: Welcome, Kapatid!
+        - generic [ref=e10]: What should we call you?
+        - generic [ref=e11]: Are you a member yet?
+        - tablist "Sign-in type" [ref=e12]:
+          - tab "Member" [selected] [ref=e13]
+          - tab "Coordinator" [ref=e14]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - tabpanel "Member" [ref=e17]:
+            - generic [ref=e18]: Your name
+            - textbox "Your name" [active] [ref=e19]:
+              - /placeholder: Ilagay ang iyong unang pangalan, Kapatid!
+          - button "Enter workspace" [disabled]
+        - paragraph [ref=e20]: If you are having problems, please contact Zedrick, Kapatid!
+  - button "Open Next.js Dev Tools" [ref=e26] [cursor=pointer]

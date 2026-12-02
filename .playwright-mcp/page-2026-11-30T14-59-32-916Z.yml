@@ -1,0 +1,178 @@
+- generic [active] [ref=f3e1]:
+  - button "Open Next.js Dev Tools" [ref=f3e20] [cursor=pointer]
+  - alert [ref=f3e24]
+  - generic [ref=f3e26]:
+    - banner [ref=f3e27]:
+      - generic [ref=f3e28]:
+        - button "Open navigation" [ref=f3e29]
+        - generic [ref=f3e30]:
+          - generic [ref=f3e31]:
+            - generic [ref=f3e32]: Workspace
+            - generic [ref=f3e35]: schedule
+          - heading "Worship Scheduler" [level=1] [ref=f3e36]
+          - paragraph [ref=f3e37]: Manage your ministry schedules
+      - generic [ref=f3e38]:
+        - button "Notifications" [ref=f3e39]
+        - generic [ref=f3e41]:
+          - paragraph [ref=f3e42]: Monday, November 30
+          - paragraph [ref=f3e43]: Planning season
+    - main [ref=f3e44]:
+      - generic [ref=f3e46]:
+        - generic [ref=f3e48]:
+          - generic [ref=f3e49]:
+            - paragraph [ref=f3e50]: Worship coordination / monthly plan
+            - heading "Month Schedule" [level=1] [ref=f3e51]
+            - paragraph [ref=f3e52]: Review availability, shape each service lineup, and publish only after the current schedule has been validated.
+          - generic [ref=f3e53]:
+            - generic [ref=f3e54]:
+              - text: Month and year
+              - generic [ref=f3e55]:
+                - combobox "Choose schedule month" [ref=f3e56]:
+                  - generic [ref=f3e57]: December
+                  - img [aria-hidden]: ▼
+                - textbox [aria-hidden] [ref=f3e58]: "11"
+                - combobox "Choose schedule year" [ref=f3e59]:
+                  - generic [ref=f3e60]: "2026"
+                  - img [aria-hidden]: ▼
+                - textbox [aria-hidden] [ref=f3e61]: "2026"
+            - generic [ref=f3e62]:
+              - button "Generate schedule" [disabled]
+        - region "Monthly readiness" [ref=f3e63]:
+          - generic [ref=f3e65]:
+            - generic [ref=f3e70]:
+              - paragraph [ref=f3e71]: Availability checkpoint · December 2026
+              - heading "Waiting on the team" [level=2] [ref=f3e72]
+              - paragraph [ref=f3e73]: Loading monthly approvals…
+            - generic [ref=f3e74]:
+              - paragraph [ref=f3e75]:
+                - text: "0"
+                - generic [ref=f3e76]: / 0
+              - paragraph [ref=f3e77]: approved submissions
+              - progressbar "Approved availability submissions" [ref=f3e78]
+          - generic [ref=f3e81]:
+            - generic [ref=f3e88]:
+              - paragraph [ref=f3e89]: 0 still to review
+              - paragraph [ref=f3e90]: 0 missing · 0 awaiting review · 0 need revision
+            - link "Review" [ref=f3e91] [cursor=pointer]:
+              - /url: /availability
+        - generic [ref=f3e92]:
+          - generic [ref=f3e93]:
+            - generic [ref=f3e94]:
+              - generic [ref=f3e95]:
+                - paragraph [ref=f3e96]: Service dates
+                - generic [ref=f3e97]: December 2026
+              - generic [ref=f3e98]: 0 services
+            - generic [ref=f3e99]:
+              - generic [ref=f3e100]:
+                - generic [ref=f3e101]: Sun
+                - generic [ref=f3e102]: Mon
+                - generic [ref=f3e103]: Tue
+                - generic [ref=f3e104]: Wed
+                - generic [ref=f3e105]: Thu
+                - generic [ref=f3e106]: Fri
+                - generic [ref=f3e107]: Sat
+              - generic [ref=f3e108]:
+                - button "December 2026 1" [ref=f3e111]:
+                  - generic [ref=f3e112]: "1"
+                - button "December 2026 2" [ref=f3e113]:
+                  - generic [ref=f3e114]: "2"
+                - button "December 2026 3" [ref=f3e115]:
+                  - generic [ref=f3e116]: "3"
+                - button "December 2026 4" [ref=f3e117]:
+                  - generic [ref=f3e118]: "4"
+                - button "December 2026 5" [ref=f3e119]:
+                  - generic [ref=f3e120]: "5"
+                - button "December 2026 6" [ref=f3e121]:
+                  - generic [ref=f3e122]: "6"
+                - button "December 2026 7" [ref=f3e123]:
+                  - generic [ref=f3e124]: "7"
+                - button "December 2026 8" [ref=f3e125]:
+                  - generic [ref=f3e126]: "8"
+                - button "December 2026 9" [ref=f3e127]:
+                  - generic [ref=f3e128]: "9"
+                - button "December 2026 10" [ref=f3e129]:
+                  - generic [ref=f3e130]: "10"
+                - button "December 2026 11" [ref=f3e131]:
+                  - generic [ref=f3e132]: "11"
+                - button "December 2026 12" [ref=f3e133]:
+                  - generic [ref=f3e134]: "12"
+                - button "December 2026 13" [ref=f3e135]:
+                  - generic [ref=f3e136]: "13"
+                - button "December 2026 14" [ref=f3e137]:
+                  - generic [ref=f3e138]: "14"
+                - button "December 2026 15" [ref=f3e139]:
+                  - generic [ref=f3e140]: "15"
+                - button "December 2026 16" [ref=f3e141]:
+                  - generic [ref=f3e142]: "16"
+                - button "December 2026 17" [ref=f3e143]:
+                  - generic [ref=f3e144]: "17"
+                - button "December 2026 18" [ref=f3e145]:
+                  - generic [ref=f3e146]: "18"
+                - button "December 2026 19" [ref=f3e147]:
+                  - generic [ref=f3e148]: "19"
+                - button "December 2026 20" [ref=f3e149]:
+                  - generic [ref=f3e150]: "20"
+                - button "December 2026 21" [ref=f3e151]:
+                  - generic [ref=f3e152]: "21"
+                - button "December 2026 22" [ref=f3e153]:
+                  - generic [ref=f3e154]: "22"
+                - button "December 2026 23" [ref=f3e155]:
+                  - generic [ref=f3e156]: "23"
+                - button "December 2026 24" [ref=f3e157]:
+                  - generic [ref=f3e158]: "24"
+                - button "December 2026 25" [ref=f3e159]:
+                  - generic [ref=f3e160]: "25"
+                - button "December 2026 26" [ref=f3e161]:
+                  - generic [ref=f3e162]: "26"
+                - button "December 2026 27" [ref=f3e163]:
+                  - generic [ref=f3e164]: "27"
+                - button "December 2026 28" [ref=f3e165]:
+                  - generic [ref=f3e166]: "28"
+                - button "December 2026 29" [ref=f3e167]:
+                  - generic [ref=f3e168]: "29"
+                - button "December 2026 30" [ref=f3e169]:
+                  - generic [ref=f3e170]: "30"
+                - button "December 2026 31" [ref=f3e171]:
+                  - generic [ref=f3e172]: "31"
+              - generic [ref=f3e175]:
+                - generic [ref=f3e176]: Draft
+                - generic [ref=f3e178]: Validated
+                - generic [ref=f3e180]: Published
+                - generic [ref=f3e182]: No service
+          - generic [ref=f3e184]:
+            - generic [ref=f3e185]:
+              - paragraph [ref=f3e186]: Selected Sunday
+              - generic [ref=f3e187]: Invalid Date
+            - generic [ref=f3e189]:
+              - paragraph [ref=f3e192]: No service on this date
+              - paragraph [ref=f3e193]: Choose a marked service date to review the full lineup and schedule status.
+        - region "Schedule status filters" [ref=f3e194]:
+          - generic [ref=f3e195]:
+            - generic [ref=f3e196]:
+              - paragraph [ref=f3e197]: Monthly lineups
+              - heading "Every service, at a glance" [level=2] [ref=f3e198]
+            - generic [ref=f3e199]:
+              - button "Export PDF" [disabled]
+              - textbox "Search monthly lineups" [ref=f3e200]:
+                - /placeholder: Search assigned members
+          - tablist [ref=f3e202]:
+            - tab "All 0" [selected] [ref=f3e203]:
+              - text: All
+              - generic [ref=f3e204]: "0"
+            - tab "Draft 0" [ref=f3e205]:
+              - text: Draft
+              - generic [ref=f3e206]: "0"
+            - tab "Validated 0" [ref=f3e207]:
+              - text: Validated
+              - generic [ref=f3e208]: "0"
+            - tab "Published 0" [ref=f3e209]:
+              - text: Published
+              - generic [ref=f3e210]: "0"
+          - status "Loading schedules" [ref=f3e211]
+          - generic [ref=f3e243]:
+            - generic [ref=f3e244]:
+              - generic [ref=f3e245]:
+                - paragraph [ref=f3e246]: Print & share
+                - generic [ref=f3e247]: Recent exports
+              - generic [ref=f3e248]: Latest across all months
+            - paragraph [ref=f3e250]: Loading exports…
