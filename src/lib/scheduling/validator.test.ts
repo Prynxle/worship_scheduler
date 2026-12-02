@@ -107,6 +107,24 @@ function getResults(ruleType: string, results: { rule_type: string; severity: st
 }
 
 describe('ScheduleValidator (AGENTS.md hard rules)', () => {
+  it('flags a member assigned as worship leader in another service during the same week', async () => {
+    const currentLeader = assignment({ id: 'current-leader', service_id: 'svc1', member_id: 'm1', is_leader: true });
+    const previousLeader = assignment({
+      id: 'previous-leader', service_id: 'svc2', member_id: 'm1', is_leader: true,
+      service: { date: '2026-09-06', week_number: 1, month: 8, year: 2026 },
+    });
+    const results = await new ScheduleValidator(context({
+      service: service({ id: 'svc1', date: '2026-09-12' }),
+      existing_assignments: [currentLeader],
+      monthly_assignments: [currentLeader, previousLeader],
+      all_members: [roleMember()],
+    })).validate();
+
+    expect(results).toContainEqual(expect.objectContaining({
+      check: 'leader_weekly_limit', severity: 'critical', member_id: 'm1',
+    }));
+  });
+
   it('Rule 1: flags an unavailable member assigned to the service week', async () => {
     const unavailable: Availability = {
       id: 'av1',
