@@ -357,6 +357,8 @@ export interface ScheduleAssignment {
   member?: Member;
   role?: Role;
   instrument?: Instrument;
+  /** Service date attached by schedule-data for cross-service weekly checks. */
+  service?: Pick<Service, 'date' | 'week_number' | 'month' | 'year'>;
 }
 
 export interface MinistryRule {

@@ -89,6 +89,21 @@ describe('SchedulingEngine', () => {
     expect(service.unfilled_positions).toHaveLength(2);
   });
 
+  it('does not assign a member as leader twice in the same Sunday-to-Saturday week', async () => {
+    const previousWeekLeader = assignment('previous-leader', 'leader-1', leaderRole, true);
+    previousWeekLeader.service_id = 'other-service';
+    previousWeekLeader.service = { date: '2026-09-06', week_number: 1, month: 8, year: 2026 };
+    const members = [
+      member('leader-1', [role('leader-1', leaderRole)]),
+      member('leader-2', [role('leader-2', leaderRole)]),
+      member('backup-1'), member('backup-2'), member('backup-3'),
+    ];
+
+    const [service] = await new SchedulingEngine(context(members, { existing_assignments: [previousWeekLeader] })).generateSchedule();
+
+    expect(service.leader?.id).toBe('leader-2');
+  });
+
   it('degrades the four gap criticals to deferred warnings at draft stage but never a non-deferrable one', async () => {
     const leader = member('leader', [role('leader', leaderRole)], { max_monthly_assignments: 1 });
     const existing = assignment('existing', 'leader', leaderRole, true);

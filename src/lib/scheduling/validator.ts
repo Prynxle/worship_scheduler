@@ -6,6 +6,7 @@ import {
 import { Member } from '../types/database';
 import { isUnavailableForService } from './availability';
 import { isBackupRoleName, isWorshipLeaderRoleName } from './role-classifier';
+import { formatLocalDate } from '../utils/date-utils';
 import {
   assignmentLimitFor,
   backupRuleNumbers,
@@ -59,6 +60,7 @@ export class ScheduleValidator {
     results.push(...this.checkAssignmentLimits());
     results.push(...this.checkDualRoles());
     results.push(...this.checkLeaderCount());
+    results.push(...this.checkWeeklyLeaderLimit());
     results.push(...this.checkBackupCount());
     results.push(...this.checkRequiredRoles());
     results.push(...this.checkRoleQualifications());
@@ -211,6 +213,32 @@ export class ScheduleValidator {
       }));
     }
 
+    return results;
+  }
+
+  private checkWeeklyLeaderLimit(): ValidationResult[] {
+    const weekStart = (date: string): string => {
+      const parsed = new Date(`${date}T00:00:00`);
+      parsed.setDate(parsed.getDate() - parsed.getDay());
+      return formatLocalDate(parsed);
+    };
+    const currentWeek = weekStart(this.context.service.date);
+    const repeated = (this.context.monthly_assignments ?? this.context.existing_assignments)
+      .filter((assignment) => assignment.is_leader && assignment.service?.date &&
+        assignment.service_id !== this.context.service.id && weekStart(assignment.service.date) === currentWeek);
+    const leaders = this.context.existing_assignments.filter((assignment) => assignment.is_leader);
+    const results: ValidationResult[] = [];
+    for (const leader of leaders) {
+      if (repeated.some((assignment) => assignment.member_id === leader.member_id)) {
+        const member = this.context.all_members.find((candidate) => candidate.id === leader.member_id);
+        results.push(this.report({
+          rule_type: 'leader_rotation', check: 'leader_weekly_limit', severity: 'critical',
+          member_id: leader.member_id, member_name: member?.full_name,
+          message: `${member?.full_name ?? 'A member'} is assigned as worship leader more than once this week`,
+          recommendation: 'Assign a different worship leader for one of this week’s services',
+        }));
+      }
+    }
     return results;
   }
 

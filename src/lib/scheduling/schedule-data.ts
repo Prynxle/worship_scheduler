@@ -38,7 +38,7 @@ export async function loadScheduleData(churchId: string, month: number, year: nu
   const [{ data: serviceRows, error: servicesError }, { data: monthServiceRows, error: monthServicesError }] = await Promise.all([
     admin.from('services').select('*').eq('church_id', churchId).eq('month', month).eq('year', year)
       .or(`ministry_id.eq.${ministryUuid},ministry_id.is.null`).order('date', { ascending: true }).order('created_at', { ascending: false }),
-    admin.from('services').select('id, status').eq('church_id', churchId).eq('month', month).eq('year', year),
+    admin.from('services').select('id, status, date, week_number, month, year').eq('church_id', churchId).eq('month', month).eq('year', year),
   ]);
   if (servicesError || monthServicesError) throw new Error('Could not load schedule data.');
 
@@ -76,7 +76,13 @@ export async function loadScheduleData(churchId: string, month: number, year: nu
   if (assignmentsError) throw new Error('Could not load schedule assignments.');
   const services = rows(serviceRows) as unknown as Service[];
   const allAssignments = rows(assignmentRows) as unknown as ScheduleAssignment[];
-  const monthlyAssignments = allAssignments.filter((assignment) => activeServiceIds.includes(assignment.service_id));
+  const serviceById = new Map(rows(monthServiceRows).flatMap((row) => {
+    const id = text(row.id);
+    return id ? [[id, { date: text(row.date) ?? '', week_number: number(row.week_number) ?? 1, month: number(row.month) ?? month, year: number(row.year) ?? year }] as const] : [];
+  }));
+  const monthlyAssignments = allAssignments
+    .filter((assignment) => activeServiceIds.includes(assignment.service_id))
+    .map((assignment) => ({ ...assignment, service: serviceById.get(assignment.service_id) }));
   const assignments = allAssignments.filter((assignment) => serviceIds.includes(assignment.service_id));
   return {
     members,
