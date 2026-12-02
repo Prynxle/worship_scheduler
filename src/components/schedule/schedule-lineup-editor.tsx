@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
-import { isWorshipLeaderRoleName } from '@/lib/scheduling/role-classifier';
+import { isBackupRoleName, isDevotionRoleName, isInstrumentalistRoleName, isWorshipLeaderRoleName } from '@/lib/scheduling/role-classifier';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -60,6 +60,26 @@ type EditRow = { key: string; member_id: string; role_id: string; instrument_id:
 type OverrideState = { coordinator_override: boolean; availability: boolean; instrument_qualification: boolean };
 
 export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVersion, assignments, members, roles, instruments, activeOverrides, onSaved }: Props) {
+  // Preserve labels for assignments whose members are missing from the current
+  // roster query (for example, an inactive member already on the lineup).
+  const memberOptions = [...members];
+  for (const assignment of assignments) {
+    if (!memberOptions.some((member) => member.id === assignment.member_id)) {
+      memberOptions.push({ id: assignment.member_id, full_name: assignment.member_name, status: 'inactive' });
+    }
+  }
+  const roleOptions = [...roles];
+  for (const assignment of assignments) {
+    if (!roleOptions.some((role) => role.id === assignment.role_id)) {
+      roleOptions.push({ id: assignment.role_id, name: assignment.role_name });
+    }
+  }
+  const instrumentOptions = [...instruments];
+  for (const assignment of assignments) {
+    if (assignment.instrument_id && !instrumentOptions.some((instrument) => instrument.id === assignment.instrument_id)) {
+      instrumentOptions.push({ id: assignment.instrument_id, name: assignment.instrument_name ?? 'Unknown instrument' });
+    }
+  }
   const [rows, setRows] = useState<EditRow[]>([]);
   const [originalRows, setOriginalRows] = useState('[]');
   const [overrides, setOverrides] = useState<OverrideState>({ coordinator_override: false, availability: false, instrument_qualification: false });
@@ -80,6 +100,15 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
   }, [open, assignments, activeOverrides]);
 
   const currentRows = JSON.stringify(rows.map(({ member_id, role_id, instrument_id, is_leader, is_devotion }) => ({ member_id, role_id, instrument_id, is_leader, is_devotion })));
+  const rowCategory = (row: EditRow) => {
+    const name = roleOptions.find((role) => role.id === row.role_id)?.name ?? '';
+    if (row.is_leader || isWorshipLeaderRoleName(name)) return { order: 0, label: 'Worship leader' };
+    if (isBackupRoleName(name)) return { order: 1, label: 'Backups' };
+    if (row.instrument_id || isInstrumentalistRoleName(name)) return { order: 2, label: 'Instrumentalists' };
+    if (row.is_devotion || isDevotionRoleName(name)) return { order: 3, label: 'Devotion' };
+    return { order: 4, label: 'Other assignments' };
+  };
+  const orderedRows = rows.map((row, index) => ({ row, index })).sort((left, right) => rowCategory(left.row).order - rowCategory(right.row).order || left.index - right.index);
   const hasUnsavedChanges = currentRows !== originalRows;
   // A licence is an audited decision, so the server refuses one without a reason.
   // Requiring it here as well means the coordinator is told before the round trip
@@ -125,55 +154,71 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
 
   return (
     <Dialog open={open} onOpenChange={requestClose}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-5xl overflow-y-auto sm:max-w-5xl sm:p-6">
-        <DialogHeader className="pr-10">
+      <DialogContent className="flex min-h-0 min-w-0 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+        <DialogHeader className="shrink-0 border-b px-4 py-4 pr-14 sm:px-8">
           <DialogTitle>Adjust service lineup</DialogTitle>
           <DialogDescription>{overrides.coordinator_override ? 'All scheduling checks are bypassed for this service. The decision and reason are recorded.' : 'Changes are checked against availability, ministry roles, assignment limits, and service requirements before they are saved.'}</DialogDescription>
         </DialogHeader>
-        {/* Rendered at the top of the dialog, not beside the footer: the body
-            scrolls inside max-h-[calc(100dvh-2rem)], so a refused save reported
-            at the bottom could sit below the fold and read as "nothing
-            happened". */}
-        {error ? <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
-        <div className="space-y-3">
-          {rows.map((row, index) => (
-            <div key={row.key} className="grid min-w-0 gap-3 rounded-xl border border-border/80 bg-muted/20 p-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end lg:gap-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-8 sm:py-6">
+          {error ? <p role="alert" className="break-words rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
+          {orderedRows.map(({ row }, index) => (
+            <div key={row.key} className="space-y-2">
+              {(index === 0 || rowCategory(orderedRows[index - 1].row).label !== rowCategory(row).label) ? <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{rowCategory(row).label}</h3> : null}
+              <div className="grid min-w-0 gap-3 rounded-xl border border-border/80 bg-muted/20 p-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end lg:gap-4">
               <div className="min-w-0 space-y-1.5">
                 <Label htmlFor={`assignment-member-${index}`}>Member</Label>
                 <Select
                   value={row.member_id}
-                  items={members.map((member) => ({ value: member.id, label: `${member.full_name}${member.status === 'inactive' ? ' (inactive)' : ''}` }))}
-                  itemToStringLabel={(value) => typeof value === 'string' ? members.find((member) => member.id === value)?.full_name ?? 'Unknown member' : 'Unknown member'}
+                  items={memberOptions.map((member) => ({ value: member.id, label: `${member.full_name}${member.status === 'inactive' ? ' (inactive)' : ''}` }))}
                   onValueChange={(value) => value && setRows((current) => current.map((item) => item.key === row.key ? { ...item, member_id: value } : item))}
                 >
                   <SelectTrigger id={`assignment-member-${index}`} className="w-full min-w-0">
-                    <SelectValue placeholder="Choose member" />
+                    <SelectValue className="min-w-0 truncate" placeholder="Choose member">
+                      {(value: string | null) => memberOptions.find((member) => member.id === value)?.full_name ?? 'Unknown member'}
+                    </SelectValue>
                   </SelectTrigger>
-                  <SelectContent>{members.filter((member) => overrides.coordinator_override || member.status === 'active' || member.id === row.member_id).map((member) => <SelectItem key={member.id} value={member.id}>{member.full_name}{member.status === 'inactive' ? ' (inactive)' : ''}</SelectItem>)}</SelectContent>
+                  <SelectContent>{memberOptions.filter((member) => overrides.coordinator_override || member.status === 'active' || member.id === row.member_id).map((member) => <SelectItem key={member.id} value={member.id}>{member.full_name}{member.status === 'inactive' ? ' (inactive)' : ''}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="min-w-0 space-y-1.5">
                 <Label htmlFor={`assignment-role-${index}`}>Role</Label>
-                <Select value={row.role_id} onValueChange={(value) => {
+                  <Select
+                    value={row.role_id}
+                    items={roleOptions.map((role) => ({ value: role.id, label: role.name ?? 'Unknown role' }))}
+                    onValueChange={(value) => {
                   if (!value) return;
-                  const role = roles.find((item) => item.id === value);
+                  const role = roleOptions.find((item) => item.id === value);
                   // The shared classifier, not a second inline `=== 'worship leader'`.
                   // The editor's marker and the server's Rule 7 check must agree on
                   // the same row, or a normal save will report a mismatch.
                   setRows((current) => current.map((item) => item.key === row.key ? { ...item, role_id: value, is_leader: role?.name ? isWorshipLeaderRoleName(role.name) : false } : item));
-                }}>
-                  <SelectTrigger id={`assignment-role-${index}`} className="w-full min-w-0"><SelectValue placeholder="Choose role" /></SelectTrigger>
-                  <SelectContent>{roles.map((role) => <SelectItem key={role.id} value={role.id}>{role.name}</SelectItem>)}</SelectContent>
-                </Select>
+                    }}
+                  >
+                    <SelectTrigger id={`assignment-role-${index}`} className="w-full min-w-0">
+                      <SelectValue className="min-w-0 truncate" placeholder="Choose role">
+                        {(value: string | null) => roleOptions.find((role) => role.id === value)?.name ?? 'Unknown role'}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>{roleOptions.map((role) => <SelectItem key={role.id} value={role.id}>{role.name ?? 'Unknown role'}</SelectItem>)}</SelectContent>
+                  </Select>
               </div>
               <div className="min-w-0 space-y-1.5">
                 <Label htmlFor={`assignment-instrument-${index}`}>Instrument</Label>
-                <Select value={row.instrument_id || 'none'} onValueChange={(value) => value && setRows((current) => current.map((item) => item.key === row.key ? { ...item, instrument_id: value === 'none' ? '' : value } : item))}>
-                  <SelectTrigger id={`assignment-instrument-${index}`} className="w-full min-w-0"><SelectValue placeholder="No instrument" /></SelectTrigger>
-                  <SelectContent><SelectItem value="none">No instrument</SelectItem>{instruments.map((instrument) => <SelectItem key={instrument.id} value={instrument.id}>{instrument.name}</SelectItem>)}</SelectContent>
+                <Select
+                  value={row.instrument_id || 'none'}
+                  items={[{ value: 'none', label: 'No instrument' }, ...instrumentOptions.map((instrument) => ({ value: instrument.id, label: instrument.name ?? 'Unknown instrument' }))]}
+                  onValueChange={(value) => value && setRows((current) => current.map((item) => item.key === row.key ? { ...item, instrument_id: value === 'none' ? '' : value } : item))}
+                >
+                  <SelectTrigger id={`assignment-instrument-${index}`} className="w-full min-w-0">
+                    <SelectValue className="min-w-0 truncate" placeholder="No instrument">
+                      {(value: string | null) => value === 'none' ? 'No instrument' : instrumentOptions.find((instrument) => instrument.id === value)?.name ?? 'Unknown instrument'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent><SelectItem value="none">No instrument</SelectItem>{instrumentOptions.map((instrument) => <SelectItem key={instrument.id} value={instrument.id}>{instrument.name ?? 'Unknown instrument'}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <Button type="button" variant="outline" size="icon" aria-label={`Remove assignment ${index + 1}`} onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}><Trash2 className="h-4 w-4" /></Button>
+              </div>
             </div>
           ))}
           <Button type="button" variant="outline" onClick={() => setRows((current) => [...current, { key: `new-${Date.now()}-${current.length}`, member_id: members.find((member) => member.status === 'active')?.id ?? members[0]?.id ?? '', role_id: roles[0]?.id ?? '', instrument_id: '', is_leader: false, is_devotion: false }])} disabled={!members.length || !roles.length}>
@@ -206,7 +251,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
             {reasonMissing ? <p id="schedule-override-reason-required" className="text-sm text-destructive">Give a reason for the override. It is stored with the change as an audit record.</p> : null}
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="static mx-0 mb-0 shrink-0 rounded-b-xl border-t px-4 py-4 sm:px-8">
           <Button variant="outline" onClick={() => requestClose(false)} disabled={saving}>Cancel</Button>
           <Button onClick={save} disabled={saving || reasonMissing || (!hasUnsavedChanges && !overridesChanged)}>{saving ? 'Saving…' : 'Save lineup'}</Button>
         </DialogFooter>
