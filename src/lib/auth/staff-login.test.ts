@@ -38,6 +38,7 @@ describe('getStaffConfiguredPassword', () => {
   });
 
   it('honors ADMIN_LOGIN_PASSWORD when configured', () => {
+    vi.stubEnv('ADMIN_LOGIN_USERNAME', '');
     vi.stubEnv('ADMIN_LOGIN_PASSWORD', 'admin-secret-99');
     expect(getStaffConfiguredPassword('johiaapp')).toBe('admin-secret-99');
   });
@@ -50,6 +51,7 @@ describe('getStaffConfiguredPassword', () => {
   });
 
   it('returns the documented default for coordinator usernames', () => {
+    vi.stubEnv('ADMIN_LOGIN_USERNAME', '');
     vi.stubEnv('COORDINATOR_LOGIN_PASSWORD', '');
     expect(getStaffConfiguredPassword('coordzed')).toBe('coord2026');
     expect(getStaffConfiguredPassword('coordmarilyn')).toBe('coord2026');
@@ -57,6 +59,7 @@ describe('getStaffConfiguredPassword', () => {
   });
 
   it('honors COORDINATOR_LOGIN_PASSWORD for all coordinators', () => {
+    vi.stubEnv('ADMIN_LOGIN_USERNAME', '');
     vi.stubEnv('COORDINATOR_LOGIN_PASSWORD', 'coord-secret-77');
     expect(getStaffConfiguredPassword('coordzed')).toBe('coord-secret-77');
     expect(getStaffConfiguredPassword('coordmarilyn')).toBe('coord-secret-77');
