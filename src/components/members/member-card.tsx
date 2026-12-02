@@ -55,7 +55,7 @@ export function MemberCard({ member, onEdit, index = 0 }: MemberCardProps) {
       interactive={false}
       delay={Math.min(index, 8) * 0.06}
     >
-      <Card className="card-glow group/member cursor-default w-full">
+      <Card className="card-glow group/member mobile-list-card w-full cursor-default">
         <CardContent className="p-4">
           {/*
             The header has to survive a phone-width card, where the identity

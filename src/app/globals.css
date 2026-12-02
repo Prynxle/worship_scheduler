@@ -282,8 +282,10 @@
   --color-landing-wood-light: oklch(0.43 0.06 58);
 }
 
-/* Decorative landing animations: only run when motion is allowed */
-@media (prefers-reduced-motion: no-preference) {
+/* Decorative landing animations: only run when motion is allowed and the
+   viewport is large enough that the extra compositor work is worth it. Phones
+   and tablets keep the static landing visuals. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
   /* Divine glow core: slow breathing halo behind the cross */
   @keyframes landing-glow-pulse {
     0%,
@@ -394,6 +396,27 @@
   .sidebar-brand-mark,
   .sidebar-nav-item {
     animation: none;
+  }
+}
+
+/* Mobile repeated-list cards.
+
+   Long member and schedule grids do layout and paint work for every card even
+   when most of them are off-screen. `content-visibility: auto` skips that work
+   until a card approaches the viewport. `contain-intrinsic-size: auto <length>`
+   keeps the size the browser measured on first paint; the length is only the
+   fallback used for the initial scrollbar estimate, so it cannot displace
+   content once a card has rendered. Desktop keeps its existing rendering path
+   because the viewport shows several columns at once. */
+@media (max-width: 1023px) {
+  .mobile-list-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 18rem;
+  }
+
+  .mobile-list-card-tall {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 26rem;
   }
 }
 
