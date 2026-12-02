@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
     const data = await loadScheduleData(auth.churchId, month, year, readiness.ministry_id);
     return NextResponse.json({
       services: data.services.map((service) => serviceAssignments(service, data.assignments)),
-      members: data.members.filter((member) => member.status === 'active').map((member) => ({ id: member.id, full_name: member.full_name, roles: member.roles?.map((item) => item.role).filter(Boolean), skills: member.skills?.map((item) => item.instrument).filter(Boolean) })),
+      members: [...data.members].sort((a, b) => a.full_name.localeCompare(b.full_name)).map((member) => ({ id: member.id, full_name: member.full_name, status: member.status, roles: member.roles?.map((item) => item.role).filter(Boolean), skills: member.skills?.map((item) => item.instrument).filter(Boolean) })),
       roles: data.roles,
       instruments: data.instruments,
       month,

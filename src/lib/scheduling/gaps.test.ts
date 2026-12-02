@@ -305,6 +305,20 @@ describe('unfilledFrom with an opted-in instrument count', () => {
 });
 
 describe('applyOverrides: the coordinator licence surface', () => {
+  it('clears every scheduling finding for the explicit coordinator-wide override', () => {
+    const findings = [
+      result({ check: 'active_member', rule_type: 'active_member_check' }),
+      result({ check: 'assignment_limit', rule_type: 'assignment_limit' }),
+      result({ check: 'leader_count_multiple', rule_type: 'leader_count' }),
+      result({ check: 'backup_count_min', rule_type: 'backup_count' }),
+    ];
+
+    const outcome = applyOverrides(findings, { coordinator_override: true });
+
+    expect(outcome.results).toEqual([]);
+    expect(outcome.overridden_checks).toEqual(['active_member', 'assignment_limit', 'leader_count_multiple', 'backup_count_min']);
+  });
+
   it('downgrades an availability conflict to a warning that names where it is re-asserted', () => {
     const outcome = applyOverrides([result()], { availability: true });
 
