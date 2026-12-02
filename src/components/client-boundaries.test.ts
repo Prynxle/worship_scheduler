@@ -208,3 +208,57 @@ describe('issue #129 runtime responsiveness', () => {
     expect(loadingSkeleton).toContain('motion-reduce:animate-none');
   });
 });
+
+describe('issue #122 mobile performance (phase 4)', () => {
+  it('sizes the church logo for its icon footprint without dropping dimensions', () => {
+    const logo = source('./ui/church-logo.tsx');
+
+    expect(logo).toContain("from 'next/image'");
+    expect(logo).toContain('width={256}');
+    expect(logo).toContain('height={256}');
+    expect(logo).toContain('sizes=');
+    expect(logo).toContain("/icon-removebg-preview.png");
+  });
+
+  it('keeps the WebGL/GSAP hero off small and reduced-motion viewports', () => {
+    const boundary = source('./ui/horizon-hero-boundary.tsx');
+    const scene = source('./ui/horizon-hero-scene.tsx');
+
+    expect(boundary).toContain('ssr: false');
+    expect(boundary).toContain('prefers-reduced-motion: reduce');
+    expect(boundary).toContain('min-width: 1024px');
+    expect(boundary).toContain('desktop.matches && !reducedMotion.matches');
+    expect(scene.match(/\.dispose\(\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+  });
+
+  it('loads the motion tilt only for fine, hover-capable, motion-friendly devices', () => {
+    const tilt = source('./ui/tilt-card.tsx');
+    const motionTilt = source('./ui/tilt-card-motion.tsx');
+    const memberCard = source('./members/member-card.tsx');
+    const scheduleCard = source('./schedule/schedule-card.tsx');
+
+    expect(tilt).not.toMatch(/from ['"]motion\/react['"]/);
+    expect(tilt).toContain('dynamic(');
+    expect(tilt).toContain('ssr: false');
+    expect(tilt).toContain('(hover: hover) and (pointer: fine)');
+    expect(tilt).toContain('(prefers-reduced-motion: reduce)');
+    expect(tilt).toContain('StaticTiltCard');
+    expect(motionTilt).toMatch(/from ['"]motion\/react['"]/);
+    // Cards that own controls keep the static, non-moving surface.
+    expect(memberCard).toContain('interactive={false}');
+    expect(scheduleCard).toContain('interactive={false}');
+  });
+
+  it('gates decorative animation to desktop and defensively skips offscreen mobile cards', () => {
+    const css = source('../app/globals.css');
+    const memberCard = source('./members/member-card.tsx');
+    const scheduleCard = source('./schedule/schedule-card.tsx');
+
+    expect(css).toContain('@media (prefers-reduced-motion: no-preference) and (min-width: 1024px)');
+    expect(css).toContain('content-visibility: auto');
+    expect(css).toContain('contain-intrinsic-size: auto');
+    expect(css).toContain('@media (max-width: 1023px)');
+    expect(memberCard).toContain('mobile-list-card');
+    expect(scheduleCard).toContain('mobile-list-card-tall');
+  });
+});

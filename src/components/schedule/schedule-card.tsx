@@ -62,7 +62,7 @@ export function ScheduleCard({
   // of the trigger and the menu never opened. Same fix as member-card.tsx.
   return (
     <TiltCard tilt={5} glare={true} interactive={false} delay={Math.min(index, 8) * 0.06}>
-      <Card className="card-glow cursor-default w-full">
+      <Card className="card-glow mobile-list-card-tall w-full cursor-default">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-3">
