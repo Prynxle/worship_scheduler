@@ -58,9 +58,9 @@ type ScheduleItem = {
   /** Served from `services.unfilled_positions`; never recomputed by the client. */
   unfilled_positions?: UnfilledPosition[];
   is_complete?: boolean;
-  active_overrides?: { availability?: boolean; instrument_qualification?: boolean };
+  active_overrides?: { coordinator_override?: boolean; availability?: boolean; instrument_qualification?: boolean };
 };
-type RosterMember = { id: string; full_name: string };
+type RosterMember = { id: string; full_name: string; status: 'active' | 'inactive' };
 type RoleOption = { id: string; name: string };
 type InstrumentOption = { id: string; name: string };
 type ConfirmAction = { kind: 'regenerate' } | { kind: 'publish'; service: ScheduleItem } | { kind: 'revision'; service: ScheduleItem };
@@ -513,13 +513,14 @@ export default function SchedulePage() {
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-3 text-xs text-muted-foreground">A draft may stay incomplete. Validation and publishing require every position above to be filled.</p>
+                    <p className="mt-3 text-xs text-muted-foreground">{selectedService.active_overrides?.coordinator_override ? 'The coordinator override allows this schedule to be validated and published with these positions unfilled.' : 'A draft may stay incomplete. Validation and publishing require every position above to be filled.'}</p>
                   </div>
                 ) : null}
                 {selectedService.active_overrides && Object.values(selectedService.active_overrides).some(Boolean) ? (
                   <div className="rounded-2xl border border-border bg-muted/40 p-4">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Coordinator override in effect</p>
                     <ul className="mt-2 space-y-1 text-sm">
+                      {selectedService.active_overrides.coordinator_override ? <li>All scheduling checks are bypassed for this service.</li> : null}
                       {selectedService.active_overrides.availability ? <li>Availability conflicts are licensed for this service.</li> : null}
                       {selectedService.active_overrides.instrument_qualification ? <li>Instrument skill checks are licensed for this service.</li> : null}
                     </ul>

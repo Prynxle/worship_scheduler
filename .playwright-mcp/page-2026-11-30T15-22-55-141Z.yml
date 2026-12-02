@@ -1,0 +1,83 @@
+- generic [active] [ref=f8e1]:
+  - button "Open Next.js Dev Tools" [ref=f8e20] [cursor=pointer]
+  - alert [ref=f8e24]
+  - generic [ref=f8e25]:
+    - complementary [ref=f8e27]:
+      - link "JOHIA Bankers Ministry operations" [ref=f8e28] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f8e30]:
+          - generic [ref=f8e31]: JOHIA Bankers
+          - generic [ref=f8e32]: Ministry operations
+      - navigation "Main navigation" [ref=f8e33]:
+        - generic [ref=f8e34]:
+          - link "Events" [ref=f8e35] [cursor=pointer]:
+            - /url: /events
+          - link "Announcements" [ref=f8e39] [cursor=pointer]:
+            - /url: /announcements
+        - generic [ref=f8e44]:
+          - paragraph [ref=f8e45]: Workspace
+          - link "Overview" [ref=f8e47] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Schedule" [ref=f8e55] [cursor=pointer]:
+            - /url: /schedule
+          - link "Line Up Songs" [ref=f8e60] [cursor=pointer]:
+            - /url: /line-up-songs
+          - link "Members" [ref=f8e66] [cursor=pointer]:
+            - /url: /members
+          - link "Availability" [ref=f8e73] [cursor=pointer]:
+            - /url: /availability
+          - link "Ministries" [ref=f8e79] [cursor=pointer]:
+            - /url: /ministries
+        - generic [ref=f8e84]:
+          - paragraph [ref=f8e85]: Insights
+          - link "Analytics" [ref=f8e87] [cursor=pointer]:
+            - /url: /analytics
+      - generic [ref=f8e91]:
+        - link "Settings" [ref=f8e92] [cursor=pointer]:
+          - /url: /settings
+        - generic [ref=f8e96]:
+          - generic [ref=f8e97]: CZ
+          - generic [ref=f8e98]:
+            - paragraph [ref=f8e99]: Coordinator Zedrick
+            - paragraph [ref=f8e100]: Coordinator
+        - button "Sign out" [ref=f8e101]
+    - generic [ref=f8e102]:
+      - banner [ref=f8e103]:
+        - generic [ref=f8e105]:
+          - generic [ref=f8e106]:
+            - generic [ref=f8e107]: Workspace
+            - generic [ref=f8e110]: exports
+          - heading "Worship Scheduler" [level=1] [ref=f8e111]
+          - paragraph [ref=f8e112]: Manage your ministry schedules
+        - generic [ref=f8e113]:
+          - button "Notifications" [ref=f8e114]
+          - generic [ref=f8e116]:
+            - paragraph [ref=f8e117]: Monday, November 30
+            - paragraph [ref=f8e118]: Planning season
+      - main [ref=f8e119]:
+        - generic [ref=f8e121]:
+          - generic [ref=f8e123]:
+            - heading "Exports" [level=2] [ref=f8e124]
+            - paragraph [ref=f8e125]: Export schedules for printing and sharing
+          - generic [ref=f8e126]:
+            - generic [ref=f8e127]:
+              - generic [ref=f8e128]: Export Schedule
+              - generic [ref=f8e134]:
+                - generic [ref=f8e140]:
+                  - generic [ref=f8e141]: PDF Document
+                  - generic [ref=f8e142]: High-quality PDF for printing or sharing
+                - button "Export" [ref=f8e143]
+            - generic [ref=f8e144]:
+              - generic [ref=f8e145]: Select Schedule
+              - generic [ref=f8e149]:
+                - generic [ref=f8e150]:
+                  - text: Month
+                  - combobox "Select export month" [ref=f8e151]:
+                    - generic [ref=f8e152]: 2027-0
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f8e153]: 2027-0
+                  - paragraph [ref=f8e154]: This picker lists months with validated or published services. The PDF includes every active week in that month, regardless of status.
+                - generic [ref=f8e155]:
+                  - text: Format
+                  - generic [ref=f8e156]: A4 Portrait (PDF)
+                - button "Generate Export" [ref=f8e157]

@@ -328,6 +328,36 @@ describe('PUT /api/schedule/[serviceId]/assignments', () => {
       .toMatchObject({ severity: 'warning', deferred_until: 'publish' });
   });
 
+  it('clears all scheduling findings and allows duplicate roles under the coordinator-wide override', async () => {
+    const inactive = member({ id: 'm-inactive-override', full_name: 'Inactive Member', status: 'inactive', roles: [] });
+    loadScheduleData.mockResolvedValue(contextData({ members: [leader, inactive, backup1, backup2, backup3, guitarist] }));
+    const assignments = [
+      { member_id: leader.id, role_id: leaderRole.id, instrument_id: null, is_leader: true },
+      { member_id: inactive.id, role_id: backupRole.id, instrument_id: null, is_leader: true },
+      { member_id: inactive.id, role_id: backupRole.id, instrument_id: null, is_leader: false },
+    ];
+
+    const response = await callPut({
+      expected_version: 3,
+      reason: 'Coordinator-approved manual lineup for this service.',
+      overrides: { coordinator_override: true },
+      assignments,
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.validation).toEqual([]);
+    expect(body.unfilled_positions).toEqual([]);
+    expect(body.overridden_checks).toEqual(expect.arrayContaining([
+      'active_member', 'dual_role', 'leader_count_multiple', 'leader_qualification', 'backup_count_min',
+    ]));
+    expect(body.active_overrides).toEqual({ coordinator_override: true });
+    expect(rpc).toHaveBeenCalledWith('replace_service_assignments', expect.objectContaining({
+      p_active_overrides: { coordinator_override: true },
+      p_reason: 'Coordinator-approved manual lineup for this service.',
+    }));
+  });
+
   it('refuses an unqualified instrumentalist when the instrument axis is not licensed', async () => {
     // S6, the negative half. An unqualified member on a required instrument is a
     // `critical`; if the `instrument_qualification` axis stopped being load-bearing
@@ -417,9 +447,8 @@ describe('PUT /api/schedule/[serviceId]/assignments', () => {
   });
 
   it('treats an unchecked override axis as no licence, matching the database allowlist', async () => {
-    // `services_active_overrides_allowlist` is an equality against four literals,
-    // none containing a `false`. Forwarding `{"availability": false}` would pass
-    // this route and then be refused by the CHECK as a 23514.
+    // The allowlist accepts only true-valued keys. A false checkbox is omitted
+    // from the stored JSON so it stays consistent with the database CHECK.
     const response = await callPut({ expected_version: 3, overrides: { availability: false }, assignments: completeLineup });
     const body = await response.json();
 

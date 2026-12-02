@@ -1,0 +1,4 @@
+- generic [active] [ref=f2e1]:
+  - status "Loading page" [ref=f2e2]
+  - button "Open Next.js Dev Tools" [ref=f2e20] [cursor=pointer]
+  - alert [ref=f2e24]

@@ -1,0 +1,28 @@
+- generic [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - generic [ref=e6]: JOHIA Bankers
+        - paragraph [ref=e9]: Welcome, Kapatid!
+        - generic [ref=e10]: Coordinator sign-in
+        - generic [ref=e11]: Use your coordinator username and password.
+        - tablist "Sign-in type" [ref=e12]:
+          - tab "Member" [ref=e13]
+          - tab "Coordinator" [selected] [ref=e14]
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - tabpanel "Coordinator" [ref=e30]:
+            - generic [ref=e31]:
+              - generic [ref=e32]: Username
+              - textbox "Username" [active] [ref=e33]:
+                - /placeholder: e.g. coordzed
+                - text: coordzed
+            - generic [ref=e34]:
+              - generic [ref=e35]: Password
+              - textbox "Password" [ref=e36]:
+                - /placeholder: Your password
+                - text: coord2026
+          - button "Sign in" [ref=e37]
+        - paragraph [ref=e20]: Did you forget your password? Contact Zedrick, Kapatid!
+  - button "Open Next.js Dev Tools" [ref=e26] [cursor=pointer]
+  - alert [ref=e38]

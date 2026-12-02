@@ -189,8 +189,9 @@ describe('GET /api/schedule', () => {
     expect(loadAvailabilityReadiness).toHaveBeenCalledWith('church-1', 9, 2026, undefined);
     expect(loadScheduleData).toHaveBeenCalledWith('church-1', 9, 2026, MINISTRY_ID);
     expect(body).toMatchObject({ month: 9, year: 2026, church_id: 'church-1', ministry_id: MINISTRY_ID, ministry_name: 'Worship' });
-    // Only active members are offered to the lineup editor.
-    expect(body.members.map((member: { full_name: string }) => member.full_name)).toEqual(['Active']);
+    // Inactive members are available only when the coordinator-wide override is selected.
+    expect(body.members.map((member: { full_name: string }) => member.full_name)).toEqual(['Active', 'Inactive']);
+    expect(body.members[1].status).toBe('inactive');
     // The per-service workflow fields the page renders must survive the merge.
     expect(body.services[0]).toMatchObject({ ministry_id: MINISTRY_ID, legacy_unscoped: false, schedule_version: 3, assignments: [] });
   });

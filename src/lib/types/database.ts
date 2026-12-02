@@ -236,8 +236,9 @@ export interface ServiceUnfilledPosition {
   message: string;
 }
 
-/** The two override axes a coordinator may ever license. Anything else is a bug. */
+/** Scheduling checks waived for one service by an audited staff decision. */
 export interface ServiceActiveOverrides {
+  coordinator_override?: boolean;
   availability?: boolean;
   instrument_qualification?: boolean;
 }
@@ -280,7 +281,7 @@ export interface Service {
    */
   unfilled_positions?: ServiceUnfilledPosition[];
   /**
-   * Service-level override licences, always present (default `{}`).
+   * Service-level coordinator authorizations, always present (default `{}`).
    *
    * ASSIGN, never merge: a PUT that does not pass an override flag writes `{}`,
    * because merging would turn a one-off coordinator decision into a permanent

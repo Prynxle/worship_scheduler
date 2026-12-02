@@ -80,9 +80,8 @@ export function unfilledFrom(context: ScheduleContext, assignments: ScheduleAssi
 }
 
 /**
- * The complete override surface. A flag not in this map cannot downgrade
- * anything, so adding a rule to the validator cannot accidentally make it
- * overridable.
+ * The narrow override axes. The coordinator-wide override is handled explicitly
+ * by `applyOverrides` before these axis-specific licenses.
  */
 const OVERRIDE_TARGETS = {
   availability: 'availability',
@@ -94,33 +93,24 @@ export type OverrideAxis = keyof typeof OVERRIDE_TARGETS;
 export interface OverrideOutcome {
   results: ValidationResult[];
   /** The `check` names actually downgraded, for the audit payload. */
-  overridden_checks: OverrideAxis[];
+  overridden_checks: string[];
 }
 
 /**
- * Apply a coordinator's service-level override licences to validation results.
- *
- * SECURITY SCOPE. Only the two axes in `OVERRIDE_TARGETS` are ever downgraded,
- * and only a `critical`. Specifically NOT overridable, by construction rather
- * than by review: leader-role qualification (Rule 7), inactive members
- * (Rule 6), multiple leaders (Rule 5), backup overflow (Rule 4), dual role
- * (Rule 3) and the monthly limit (Rule 2). A coordinator who can reach a
- * `backup_count_min`, `required_instrument_missing` and `devotion_missing` (Rule 3),
- * and the monthly limit (Rule 2). A licence may never be used to book an
- * unqualified leader, an inactive member, or a double-booked month; the only thing
- * an override buys is a deliberate, recorded licence for a member's availability
- * and their instrument skill.
- *
- * The downgrade is disclosed, never silent: the result becomes a `warning` and
- * keeps a `deferred_until` value naming the transition that will re-assert it.
+ * Apply per-service coordinator licenses to validation results. The explicit
+ * coordinator-wide license clears every finding; narrower legacy licenses only
+ * downgrade their matching critical checks.
  */
 export function applyOverrides(results: ValidationResult[], overrides: ServiceActiveOverrides | undefined): OverrideOutcome {
   if (!overrides) return { results, overridden_checks: [] };
+  if (overrides.coordinator_override === true) {
+    return { results: [], overridden_checks: [...new Set(results.map((result) => result.check))] };
+  }
   const licensed = new Set<OverrideAxis>(Object.keys(overrides).filter((axis): axis is OverrideAxis =>
     Object.prototype.hasOwnProperty.call(OVERRIDE_TARGETS, axis) && overrides[axis as OverrideAxis] === true));
   if (licensed.size === 0) return { results, overridden_checks: [] };
 
-  const overridden_checks: OverrideAxis[] = [];
+  const overridden_checks: string[] = [];
   const applied = results.map((result) => {
     const axis = [...licensed].find((candidate) => OVERRIDE_TARGETS[candidate] === result.check);
     // Only the two checks, and only while they are still blocking.

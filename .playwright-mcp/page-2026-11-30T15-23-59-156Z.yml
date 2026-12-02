@@ -1,0 +1,255 @@
+- generic [active] [ref=f9e1]:
+  - button "Open Next.js Dev Tools" [ref=f9e20] [cursor=pointer]
+  - alert [ref=f9e24]
+  - generic [ref=f9e25]:
+    - complementary [ref=f9e27]:
+      - link "JOHIA Bankers Ministry operations" [ref=f9e28] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f9e30]:
+          - generic [ref=f9e31]: JOHIA Bankers
+          - generic [ref=f9e32]: Ministry operations
+      - navigation "Main navigation" [ref=f9e33]:
+        - generic [ref=f9e34]:
+          - link "Events" [ref=f9e35] [cursor=pointer]:
+            - /url: /events
+          - link "Announcements" [ref=f9e39] [cursor=pointer]:
+            - /url: /announcements
+        - generic [ref=f9e44]:
+          - paragraph [ref=f9e45]: Workspace
+          - link "Overview" [ref=f9e47] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Schedule" [ref=f9e55] [cursor=pointer]:
+            - /url: /schedule
+          - link "Line Up Songs" [ref=f9e61] [cursor=pointer]:
+            - /url: /line-up-songs
+          - link "Members" [ref=f9e67] [cursor=pointer]:
+            - /url: /members
+          - link "Availability" [ref=f9e74] [cursor=pointer]:
+            - /url: /availability
+          - link "Ministries" [ref=f9e80] [cursor=pointer]:
+            - /url: /ministries
+        - generic [ref=f9e85]:
+          - paragraph [ref=f9e86]: Insights
+          - link "Analytics" [ref=f9e88] [cursor=pointer]:
+            - /url: /analytics
+      - generic [ref=f9e92]:
+        - link "Settings" [ref=f9e93] [cursor=pointer]:
+          - /url: /settings
+        - generic [ref=f9e97]:
+          - generic [ref=f9e98]: CZ
+          - generic [ref=f9e99]:
+            - paragraph [ref=f9e100]: Coordinator Zedrick
+            - paragraph [ref=f9e101]: Coordinator
+        - button "Sign out" [ref=f9e102]
+    - generic [ref=f9e103]:
+      - banner [ref=f9e104]:
+        - generic [ref=f9e106]:
+          - generic [ref=f9e107]:
+            - generic [ref=f9e108]: Workspace
+            - generic [ref=f9e111]: schedule
+          - heading "Worship Scheduler" [level=1] [ref=f9e112]
+          - paragraph [ref=f9e113]: Manage your ministry schedules
+        - generic [ref=f9e114]:
+          - button "Notifications" [ref=f9e115]
+          - generic [ref=f9e117]:
+            - paragraph [ref=f9e118]: Monday, November 30
+            - paragraph [ref=f9e119]: Planning season
+      - main [ref=f9e120]:
+        - generic [ref=f9e122]:
+          - generic [ref=f9e124]:
+            - generic [ref=f9e125]:
+              - paragraph [ref=f9e126]: Worship coordination / monthly plan
+              - heading "Month Schedule" [level=1] [ref=f9e127]
+              - paragraph [ref=f9e128]: Review availability, shape each service lineup, and publish only after the current schedule has been validated.
+            - generic [ref=f9e129]:
+              - generic [ref=f9e130]:
+                - text: Month and year
+                - generic [ref=f9e131]:
+                  - combobox "Choose schedule month" [ref=f9e132]:
+                    - generic [ref=f9e133]: December
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f9e134]: "11"
+                  - combobox "Choose schedule year" [ref=f9e135]:
+                    - generic [ref=f9e136]: "2026"
+                    - img [aria-hidden]: ▼
+                  - textbox [aria-hidden] [ref=f9e137]: "2026"
+              - generic [ref=f9e138]:
+                - button "Generate schedule" [disabled]
+          - region "Monthly readiness" [ref=f9e139]:
+            - generic [ref=f9e141]:
+              - generic [ref=f9e146]:
+                - paragraph [ref=f9e147]: Availability checkpoint · December 2026
+                - heading "Waiting on the team" [level=2] [ref=f9e148]
+                - paragraph [ref=f9e149]: 0 of 20 required members approved for Worship Team.
+              - generic [ref=f9e150]:
+                - paragraph [ref=f9e151]:
+                  - text: "0"
+                  - generic [ref=f9e152]: / 20
+                - paragraph [ref=f9e153]: approved submissions
+                - progressbar "Approved availability submissions" [ref=f9e154]
+            - generic [ref=f9e157]:
+              - generic [ref=f9e164]:
+                - paragraph [ref=f9e165]: 20 still to review
+                - paragraph [ref=f9e166]: 9 missing · 9 awaiting review · 2 need revision
+              - link "Review" [ref=f9e167] [cursor=pointer]:
+                - /url: /availability
+          - generic [ref=f9e168]:
+            - generic [ref=f9e169]: Generation is locked until each required member is approved
+            - generic [ref=f9e173]:
+              - generic [ref=f9e174]: Janet Alipor · not submitted
+              - generic [ref=f9e175]: Mat Banawa · not submitted
+              - generic [ref=f9e176]: Faith David · awaiting review
+              - generic [ref=f9e177]: Kass Banawa · awaiting review
+              - generic [ref=f9e178]: Caleb Obniala · revision needed
+              - generic [ref=f9e179]: Buenafe Obniala · revision needed
+              - generic [ref=f9e180]: Lom Del Luna · awaiting review
+              - generic [ref=f9e181]: Amirah Hechanova Cruz · awaiting review
+              - generic [ref=f9e182]: Princess Gangano · awaiting review
+              - generic [ref=f9e183]: Zedrick Espiritu · awaiting review
+              - generic [ref=f9e184]: Dhon Obniala · not submitted
+              - generic [ref=f9e185]: Heidi Herrera · awaiting review
+              - generic [ref=f9e186]: Beng Matubang · awaiting review
+              - generic [ref=f9e187]: Maricar Cariso · not submitted
+              - generic [ref=f9e188]: Leander Simone · not submitted
+              - generic [ref=f9e189]: Samuel Remolano · not submitted
+              - generic [ref=f9e190]: Marilyn Bautista Alfuen · not submitted
+              - generic [ref=f9e191]: Ivan Alipor · not submitted
+              - generic [ref=f9e192]: Chelzy Obniala · awaiting review
+              - generic [ref=f9e193]: Kai Banawa · not submitted
+          - generic [ref=f9e194]:
+            - generic [ref=f9e195]:
+              - generic [ref=f9e196]:
+                - generic [ref=f9e197]:
+                  - paragraph [ref=f9e198]: Service dates
+                  - generic [ref=f9e199]: December 2026
+                - generic [ref=f9e200]: 0 services
+              - generic [ref=f9e201]:
+                - generic [ref=f9e202]:
+                  - generic [ref=f9e203]: Sun
+                  - generic [ref=f9e204]: Mon
+                  - generic [ref=f9e205]: Tue
+                  - generic [ref=f9e206]: Wed
+                  - generic [ref=f9e207]: Thu
+                  - generic [ref=f9e208]: Fri
+                  - generic [ref=f9e209]: Sat
+                - generic [ref=f9e210]:
+                  - button "December 2026 1" [pressed] [ref=f9e213]:
+                    - generic [ref=f9e214]: "1"
+                  - button "December 2026 2" [ref=f9e215]:
+                    - generic [ref=f9e216]: "2"
+                  - button "December 2026 3" [ref=f9e217]:
+                    - generic [ref=f9e218]: "3"
+                  - button "December 2026 4" [ref=f9e219]:
+                    - generic [ref=f9e220]: "4"
+                  - button "December 2026 5" [ref=f9e221]:
+                    - generic [ref=f9e222]: "5"
+                  - button "December 2026 6" [ref=f9e223]:
+                    - generic [ref=f9e224]: "6"
+                  - button "December 2026 7" [ref=f9e225]:
+                    - generic [ref=f9e226]: "7"
+                  - button "December 2026 8" [ref=f9e227]:
+                    - generic [ref=f9e228]: "8"
+                  - button "December 2026 9" [ref=f9e229]:
+                    - generic [ref=f9e230]: "9"
+                  - button "December 2026 10" [ref=f9e231]:
+                    - generic [ref=f9e232]: "10"
+                  - button "December 2026 11" [ref=f9e233]:
+                    - generic [ref=f9e234]: "11"
+                  - button "December 2026 12" [ref=f9e235]:
+                    - generic [ref=f9e236]: "12"
+                  - button "December 2026 13" [ref=f9e237]:
+                    - generic [ref=f9e238]: "13"
+                  - button "December 2026 14" [ref=f9e239]:
+                    - generic [ref=f9e240]: "14"
+                  - button "December 2026 15" [ref=f9e241]:
+                    - generic [ref=f9e242]: "15"
+                  - button "December 2026 16" [ref=f9e243]:
+                    - generic [ref=f9e244]: "16"
+                  - button "December 2026 17" [ref=f9e245]:
+                    - generic [ref=f9e246]: "17"
+                  - button "December 2026 18" [ref=f9e247]:
+                    - generic [ref=f9e248]: "18"
+                  - button "December 2026 19" [ref=f9e249]:
+                    - generic [ref=f9e250]: "19"
+                  - button "December 2026 20" [ref=f9e251]:
+                    - generic [ref=f9e252]: "20"
+                  - button "December 2026 21" [ref=f9e253]:
+                    - generic [ref=f9e254]: "21"
+                  - button "December 2026 22" [ref=f9e255]:
+                    - generic [ref=f9e256]: "22"
+                  - button "December 2026 23" [ref=f9e257]:
+                    - generic [ref=f9e258]: "23"
+                  - button "December 2026 24" [ref=f9e259]:
+                    - generic [ref=f9e260]: "24"
+                  - button "December 2026 25" [ref=f9e261]:
+                    - generic [ref=f9e262]: "25"
+                  - button "December 2026 26" [ref=f9e263]:
+                    - generic [ref=f9e264]: "26"
+                  - button "December 2026 27" [ref=f9e265]:
+                    - generic [ref=f9e266]: "27"
+                  - button "December 2026 28" [ref=f9e267]:
+                    - generic [ref=f9e268]: "28"
+                  - button "December 2026 29" [ref=f9e269]:
+                    - generic [ref=f9e270]: "29"
+                  - button "December 2026 30" [ref=f9e271]:
+                    - generic [ref=f9e272]: "30"
+                  - button "December 2026 31" [ref=f9e273]:
+                    - generic [ref=f9e274]: "31"
+                - generic [ref=f9e277]:
+                  - generic [ref=f9e278]: Draft
+                  - generic [ref=f9e280]: Validated
+                  - generic [ref=f9e282]: Published
+                  - generic [ref=f9e284]: No service
+            - generic [ref=f9e286]:
+              - generic [ref=f9e287]:
+                - paragraph [ref=f9e288]: Selected Sunday
+                - generic [ref=f9e289]: Tuesday, December 1
+              - generic [ref=f9e291]:
+                - paragraph [ref=f9e294]: No service on this date
+                - paragraph [ref=f9e295]: Choose a marked service date to review the full lineup and schedule status.
+          - region "Schedule status filters" [ref=f9e296]:
+            - generic [ref=f9e297]:
+              - generic [ref=f9e298]:
+                - paragraph [ref=f9e299]: Monthly lineups
+                - heading "Every service, at a glance" [level=2] [ref=f9e300]
+              - generic [ref=f9e301]:
+                - button "Export PDF" [ref=f9e302]
+                - textbox "Search monthly lineups" [ref=f9e303]:
+                  - /placeholder: Search assigned members
+            - tablist [ref=f9e305]:
+              - tab "All 0" [selected] [ref=f9e306]:
+                - text: All
+                - generic [ref=f9e307]: "0"
+              - tab "Draft 0" [ref=f9e308]:
+                - text: Draft
+                - generic [ref=f9e309]: "0"
+              - tab "Validated 0" [ref=f9e310]:
+                - text: Validated
+                - generic [ref=f9e311]: "0"
+              - tab "Published 0" [ref=f9e312]:
+                - text: Published
+                - generic [ref=f9e313]: "0"
+            - generic [ref=f9e315]:
+              - paragraph [ref=f9e318]: No schedule for December 2026
+              - paragraph [ref=f9e319]: Review the missing availability submissions above to unlock generation.
+            - generic [ref=f9e320]:
+              - generic [ref=f9e321]:
+                - generic [ref=f9e322]:
+                  - paragraph [ref=f9e323]: Print & share
+                  - generic [ref=f9e324]: Recent exports
+                - generic [ref=f9e325]: Latest 2 across all months
+              - list [ref=f9e327]:
+                - listitem [ref=f9e328]:
+                  - generic [ref=f9e334]:
+                    - generic [ref=f9e335]: schedule-1-2027.pdf
+                    - generic [ref=f9e336]: January 2027 · All weeks · 997.6 KB · 11/30/2026, 11:23:28 PM
+                  - generic [ref=f9e337]:
+                    - button "Download" [ref=f9e338]
+                    - button "Delete export" [ref=f9e339]
+                - listitem [ref=f9e340]:
+                  - generic [ref=f9e346]:
+                    - generic [ref=f9e347]: schedule-10-2026.pdf
+                    - generic [ref=f9e348]: October 2026 · All weeks · 994.3 KB · 10/20/2026, 10:59:33 AM
+                  - generic [ref=f9e349]:
+                    - button "Download" [ref=f9e350]
+                    - button "Delete export" [ref=f9e351]

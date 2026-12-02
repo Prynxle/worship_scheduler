@@ -216,6 +216,25 @@ describe('POST /api/schedule/[serviceId]/publish', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('publishes scheduling conflicts when the coordinator-wide override is recorded', async () => {
+    const inactive = member({ id: 'm-inactive', full_name: 'Inactive', status: 'inactive' });
+    const stored = [
+      ...completeStored,
+      storedAssignment({ id: 'a-leader-2', member_id: backups[0].id, role_id: leaderRole.id, is_leader: true, member: backups[0], role: leaderRole }),
+      storedAssignment({ id: 'a-inactive', member_id: inactive.id, role_id: backupRole.id, is_leader: false, member: inactive, role: backupRole }),
+    ];
+    loadScheduleData.mockResolvedValue(contextData({ members: [leader, inactive, ...backups, guitarist], assignments: stored }));
+    serviceQuery.maybeSingle.mockResolvedValue({ data: service({ active_overrides: { coordinator_override: true } }), error: null });
+
+    const response = await callPost();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.results).toEqual([]);
+    expect(body.active_overrides).toEqual({ coordinator_override: true });
+    expect(rpc).toHaveBeenCalledWith('publish_service_schedule', expect.objectContaining({ p_service_id: 'service-week-1' }));
+  });
+
   it('publishes a lineup whose availability conflict is covered by a recorded licence', async () => {
     const unavailableBackup = {
       ...backups[0],

@@ -13,7 +13,7 @@ const STALE_EDIT_MESSAGE = 'The availability for this month was reset. This sche
 type AssignmentInput = { member_id: string; role_id: string; instrument_id: string | null; is_leader: boolean; is_devotion?: boolean };
 
 /** The complete override allowlist, mirroring `services_active_overrides_allowlist`. */
-const OVERRIDE_AXES = ['availability', 'instrument_qualification'] as const;
+const OVERRIDE_AXES = ['coordinator_override', 'availability', 'instrument_qualification'] as const;
 
 function validAssignments(value: unknown): value is AssignmentInput[] {
   if (!Array.isArray(value) || value.length > 40) return false;
@@ -124,12 +124,12 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ ser
       // C1: the catalogue, so an unassigned required instrument is a reported gap.
       instruments: data.instruments,
       // DRAFT stage: a manual edit may leave a service partial. The four gap rules
-      // come back as warnings; the never-deferrable ones stay critical and are
-      // refused below.
+      // come back as warnings; the coordinator-wide override, if selected, is
+      // applied after validation and clears every scheduling finding.
       validation_stage: 'draft',
     }).validate();
-    // Only the two allowlisted axes are downgraded, and only while critical. A
-    // critical that survives this is a hard invariant no override can reach.
+    // The coordinator-wide flag clears every finding; otherwise only the two
+    // narrower allowlisted axes can downgrade their matching criticals.
     const overrideOutcome = applyOverrides(proposed, overrides);
     const validation = overrideOutcome.results;
     const critical = validation.filter((item) => item.severity === 'critical');
@@ -147,19 +147,21 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ ser
 
     // The write-side gap authority: recomputed from the lineup about to be written,
     // so `services.unfilled_positions` and the stored assignments cannot disagree.
-    const unfilledPositions = unfilledFrom({
-      service,
-      church_id: auth.churchId,
-      month: service.month,
-      year: service.year,
-      week_number: service.week_number,
-      existing_assignments: assignments,
-      available_members: data.members,
-      all_members: data.members,
-      rules: data.rules,
-      config: data.config,
-      instruments: data.instruments,
-    }, assignments);
+    const unfilledPositions = overrides.coordinator_override
+      ? []
+      : unfilledFrom({
+          service,
+          church_id: auth.churchId,
+          month: service.month,
+          year: service.year,
+          week_number: service.week_number,
+          existing_assignments: assignments,
+          available_members: data.members,
+          all_members: data.members,
+          rules: data.rules,
+          config: data.config,
+          instruments: data.instruments,
+        }, assignments);
 
     const { data: version, error } = await admin.rpc('replace_service_assignments', {
       p_church_id: auth.churchId,
