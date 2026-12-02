@@ -23,7 +23,7 @@ Documentation of all files under `public/`, their dimensions, byte sizes, purpos
 |---|---|---|---:|---|---|---|
 | `public/file.svg` | SVG | 16x16 (`viewBox 0 0 16 16`) | 391 | Starter/Next.js template asset | None in `src/` | Unreferenced; retained pending approval |
 | `public/globe.svg` | SVG | 16x16 (`viewBox 0 0 16 16`) | 1035 | Starter/Next.js template asset | None in `src/` | Unreferenced; retained pending approval |
-| `public/icon-removebg-preview.png` | PNG | 256x256 | 49830 | App/church logo fallback for PDF export and metadata icon | `src/app/layout.tsx` metadata icons; `src/app/api/export/pdf/route.ts` fallback logo | Optimized (Phase 2) |
+| `public/icon-removebg-preview.png` | PNG | 256x256 | 49830 | App/church logo fallback for PDF export and metadata icon | `src/app/layout.tsx` metadata icons; `src/components/ui/church-logo.tsx` (logo UI); `src/app/api/export/pdf/route.ts` fallback logo | Optimized (Phase 2); `sizes` hint added in Phase 4 |
 | `public/next.svg` | SVG | 394x80 (`viewBox 0 0 394 80`) | 1375 | Starter/Next.js template asset | None in `src/` | Unreferenced; retained pending approval |
 | `public/vercel.svg` | SVG | 1155x1000 (`viewBox 0 0 1155 1000`) | 128 | Starter/Next.js template asset | None in `src/` | Unreferenced; retained pending approval |
 | `public/window.svg` | SVG | 16x16 (`viewBox 0 0 16 16`) | 385 | Starter/Next.js template asset | None in `src/` | Unreferenced; retained pending approval |
@@ -40,8 +40,12 @@ Starter SVGs are unreferenced and retained pending approval. They are not delete
 
 - Use `next/image` for all raster images rendered in UI.
 - Always provide explicit `width` and `height` (or `fill` with a sized parent) to reserve dimensions and prevent CLS.
-- Provide `sizes` appropriate to the rendered width.
+- Provide `sizes` appropriate to the rendered width. The 256x256 source is displayed as an icon (20-32px), so `ChurchLogo` defaults to `sizes="32px"`; callers that render it larger pass a matching value.
 - Use `priority` only for above-the-fold LCP images.
 - Keep source assets optimized (resize to display dimensions, preserve alpha only when needed, use `optimize=True` for PNG).
 - Do not add new unreferenced starter assets; remove only after approval.
-- Metadata icons may use array form with `url`, `sizes`, and `type` (see `src/app/layout.tsx`).
+- Metadata icons may use array form with `url`, `sizes`, and `type` (see `src/app/layout.tsx`); the 256x256 icon entry is the correct size for a favicon and is unchanged.
+
+## 6. Phase 4 logo note
+
+`src/components/ui/church-logo.tsx` keeps `next/image`, the explicit `width={256}`/`height={256}` aspect ratio, and the optimized `public/icon-removebg-preview.png`. It now also declares `sizes` so the browser does not request a viewport-sized candidate for a 20-32px icon. The metadata icon in `src/app/layout.tsx` already declares `sizes: "256x256"` and needs no change. Starter SVGs remain unreferenced and were not deleted.
