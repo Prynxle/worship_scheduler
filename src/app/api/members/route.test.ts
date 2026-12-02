@@ -254,6 +254,14 @@ describe('POST /api/members — validation', () => {
     expect(insert.gender).toBeNull();
   });
 
+  it('persists an explicit inactive status', async () => {
+    const response = await POST(post({ full_name: 'Zed', login_name: 'zed', status: 'inactive' }));
+
+    expect(response.status).toBe(201);
+    const insert = lastCall(flattened('members'), 'insert')?.args[0] as Record<string, unknown>;
+    expect(insert.status).toBe('inactive');
+  });
+
   it('rejects role ids that are not UUIDs', async () => {
     const response = await POST(post({ full_name: 'Zed', login_name: 'zed', role_ids: ['not-a-uuid'] }));
 

@@ -97,4 +97,17 @@ describe('MembersPage', () => {
     // width, so the track stayed wider than a phone screen.
     expect(grids[0]).toContain('grid-cols-1');
   });
+
+  it('opens the single dialog from Add Member and keeps the click wired', () => {
+    // Interactions cannot be asserted from server-rendered markup, so these
+    // source checks guard the handler, the binding, and the single dialog root.
+    const source = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8');
+
+    expect(source).toMatch(/function handleAddMemberClick\(\) \{\s*setAddOpen\(true\);\s*\}/);
+    expect(source).not.toMatch(/function handleAddMemberClick\(\)\s*\{\s*\}/);
+    expect(source).toContain('onClick={handleAddMemberClick}');
+
+    const renderedDialogs = [...source.matchAll(/<MemberDialog\s+open=/g)];
+    expect(renderedDialogs).toHaveLength(1);
+  });
 });

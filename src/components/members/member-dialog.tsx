@@ -43,6 +43,8 @@ function seedFrom(member: Member | null): FormState {
     loginName: member?.login_name ?? '',
     nickname: member?.nickname ?? '',
     gender: member?.gender ?? GENDER_NONE,
+    // Create seeds 'active' locally so the always-visible status control has a
+    // value; parseMemberFields remains the server-side default and validator.
     status: member?.status ?? 'active',
     // Compare against the ids on the join rows, not the joined names, so a role
     // that has since been deleted still round-trips as "not selected" instead of
@@ -170,10 +172,9 @@ function MemberForm({ member, onSaved, onDone }: { member: Member | null; onSave
           login_name: trimmedLogin,
           nickname: form.nickname.trim() || null,
           gender: form.gender === GENDER_NONE ? null : form.gender,
-          // Status is only sent when editing, so adding a member keeps the
-          // server-side 'active' default rather than a second client default
-          // that could drift from it.
-          ...(editing ? { status: form.status } : {}),
+          // The status control is always visible and its value is always sent.
+          // The server remains authoritative through parseMemberFields.
+          status: form.status,
           role_ids: form.roleIds,
           instrument_ids: form.instrumentIds,
         }),
@@ -265,23 +266,21 @@ function MemberForm({ member, onSaved, onDone }: { member: Member | null; onSave
         </div>
       </div>
 
-      {editing ? (
-        <div className="space-y-2">
-          <Label htmlFor="member-status">Status</Label>
-          <Select value={form.status} onValueChange={(value) => update('status', value ?? 'active')}>
-            <SelectTrigger id="member-status" className="h-10 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            Inactive members stay on the roster but cannot be assigned to a service.
-          </p>
-        </div>
-      ) : null}
+      <div className="space-y-2">
+        <Label htmlFor="member-status">Status</Label>
+        <Select value={form.status} onValueChange={(value) => update('status', value ?? 'active')}>
+          <SelectTrigger id="member-status" className="h-10 w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="inactive">Inactive</SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          Inactive members stay on the roster but cannot be assigned to a service.
+        </p>
+      </div>
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Roles</legend>
