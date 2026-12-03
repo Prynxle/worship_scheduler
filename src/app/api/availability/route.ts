@@ -103,7 +103,7 @@ export async function PUT(request: NextRequest) {
   // instead of silently forking the month's state.
   const { data: target, error: targetError } = await admin
     .from('availability')
-    .select('member_id, month, year, date')
+    .select('member_id, month, year, date, submission_id')
     .eq('id', id)
     .eq('church_id', context.churchId)
     .maybeSingle();
@@ -113,9 +113,10 @@ export async function PUT(request: NextRequest) {
   const targetDate = target.date ? new Date(`${String(target.date).slice(0, 10)}T00:00:00Z`) : undefined;
   const targetMonth = target.month ?? targetDate?.getUTCMonth();
   const targetYear = target.year ?? targetDate?.getUTCFullYear();
+  let approvedSubmissionId: string | null = null;
   if (targetMonth !== undefined && targetYear !== undefined) {
     const { data: currentSubmission, error: submissionError } = await admin.from('availability_submissions')
-      .select('id')
+      .select('id, status')
       .eq('church_id', context.churchId)
       .eq('member_id', target.member_id)
       .eq('month', targetMonth)
@@ -124,18 +125,23 @@ export async function PUT(request: NextRequest) {
       .maybeSingle();
     if (submissionError) return NextResponse.json({ error: 'Could not verify the monthly submission state.' }, { status: 500 });
     if (currentSubmission) {
-      return NextResponse.json({ error: 'This month already has a complete response. Use the monthly submission review workflow instead.' }, { status: 409 });
+      if (currentSubmission.status === 'approved' && target.submission_id && target.submission_id === currentSubmission.id) {
+        approvedSubmissionId = currentSubmission.id;
+      } else {
+        return NextResponse.json({ error: 'This month already has a complete response. Use the monthly submission review workflow instead.' }, { status: 409 });
+      }
     }
   }
 
-  const { data, error } = await admin
+  let updateQuery = admin
     .from('availability')
     .update({ status })
     .eq('id', id)
-    .eq('church_id', context.churchId)
-    .is('submission_id', null)
-    .select('*')
-    .maybeSingle();
+    .eq('church_id', context.churchId);
+  updateQuery = approvedSubmissionId
+    ? updateQuery.eq('submission_id', approvedSubmissionId)
+    : updateQuery.is('submission_id', null);
+  const { data, error } = await updateQuery.select('*').maybeSingle();
   if (error) return NextResponse.json({ error: 'Could not update availability.' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'Availability not found' }, { status: 404 });
 
