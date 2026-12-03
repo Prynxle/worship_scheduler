@@ -90,6 +90,40 @@ describe('role classifier', () => {
     }
   });
 
+  it('counts a backup assignment that also carries the devotion marker', async () => {
+    const role = roleNamed('Backup');
+    const member = memberWith(role, 'janet');
+    const assignment: ScheduleAssignment = {
+      id: 'a-janet', service_id: service.id, member_id: member.id, role_id: role.id,
+      is_leader: false, is_devotion: true, status: 'pending', created_at: '', updated_at: '', member, role,
+    };
+    const context: ScheduleContext = {
+      service, church_id: 'church', month: 8, year: 2026, week_number: 1,
+      existing_assignments: [assignment], available_members: [member], all_members: [member],
+      rules: [{ rule_type: 'backup_count', rule_config: { min_required: 1, max_allowed: 1 }, severity: 'critical' }],
+    };
+
+    const results = await new ScheduleValidator(context).validate();
+    expect(results.some((result) => result.check === 'backup_count_min' || result.check === 'backup_count_max')).toBe(false);
+  });
+
+  it('accepts a worship leader assignment carrying the devotion marker', async () => {
+    const role = roleNamed('Worship Leader');
+    const member = memberWith(role, 'leader');
+    const assignment: ScheduleAssignment = {
+      id: 'a-leader', service_id: service.id, member_id: member.id, role_id: role.id,
+      is_leader: true, is_devotion: true, status: 'pending', created_at: '', updated_at: '', member, role,
+    };
+    const context: ScheduleContext = {
+      service, church_id: 'church', month: 8, year: 2026, week_number: 1,
+      existing_assignments: [assignment], available_members: [member], all_members: [member],
+      rules: [{ rule_type: 'devotion_sequence', rule_config: {}, severity: 'critical' }],
+    };
+
+    const results = await new ScheduleValidator(context).validate();
+    expect(results.some((result) => result.check === 'devotion_missing')).toBe(false);
+  });
+
   it('resolves instrumental roles from the union of both pre-classifier clauses', () => {
     // Second clause the writer always had: /guitar|drum|pian|keyboard/.
     for (const roleName of ['Guitarist', 'Acoustic Guitar', 'Drummer', 'Piano', 'Pianist', 'Keyboard', 'Pianist/Keyboard']) {
