@@ -140,14 +140,14 @@ export function backupRuleNumbers(context: ScheduleContext): { min: number; max:
  * complete. Exported so the validator uses this definition rather than keeping
  * its own copy.
  */
-export function isBackupAssignment(assignment: ScheduleAssignment, members: Member[] = []): boolean {
+export function isBackupAssignment(assignment: ScheduleAssignment): boolean {
   if (assignment.is_leader) return false;
   if (assignment.instrument_id) return false;
-  if (!assignment.role) return !assignment.is_devotion;
+  if (!assignment.role) return false;
   if (!isBackupRoleName(assignment.role.name)) return false;
-  if (!assignment.is_devotion) return true;
-  const member = members.find((candidate) => candidate.id === assignment.member_id);
-  return member?.roles?.some((role) => role.role_id === assignment.role_id || (role.role && isBackupRoleName(role.role.name))) ?? false;
+  // Devotion is an additional duty, not a replacement role.
+  // A Backup singer doing Devotion is still a Backup singer.
+  return true;
 }
 
 /** Shared with the validator so "is this the Devotion slot?" has one answer. */

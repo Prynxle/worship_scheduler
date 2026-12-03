@@ -28,6 +28,18 @@ const leaderRole: Role = {
   created_at: '',
 };
 
+const backupRole: Role = {
+  id: 'role-backup',
+  ministry_id: 'min1',
+  name: 'Backup',
+  description: '',
+  min_required: 3,
+  max_allowed: 3,
+  priority: 2,
+  is_active: true,
+  created_at: '',
+};
+
 const roleMemberRole: MemberRole = {
   id: 'mr-1',
   member_id: 'm1',
@@ -36,6 +48,16 @@ const roleMemberRole: MemberRole = {
   is_preferred: true,
   created_at: '',
   role: leaderRole,
+};
+
+const backupMemberRole: MemberRole = {
+  id: 'mr-backup',
+  member_id: 'm2',
+  role_id: 'role-backup',
+  skill_level: 'expert',
+  is_preferred: true,
+  created_at: '',
+  role: backupRole,
 };
 
 function member(overrides: Partial<Member> = {}): Member {
@@ -63,6 +85,22 @@ function assignment(overrides: Partial<ScheduleAssignment> = {}): ScheduleAssign
     service_id: 'svc1',
     member_id: 'm1',
     role_id: 'role-leader',
+    role: leaderRole,
+    is_leader: false,
+    status: 'pending',
+    created_at: '',
+    updated_at: '',
+    ...overrides,
+  };
+}
+
+function backupAssignment(overrides: Partial<ScheduleAssignment> = {}): ScheduleAssignment {
+  return {
+    id: 'a1',
+    service_id: 'svc1',
+    member_id: 'm2',
+    role_id: 'role-backup',
+    role: backupRole,
     is_leader: false,
     status: 'pending',
     created_at: '',
@@ -278,15 +316,15 @@ describe('ScheduleValidator (AGENTS.md hard rules)', () => {
     const ctx = context({
       existing_assignments: [
         assignment({ id: 'a1', member_id: 'm1', is_leader: true }),
-        assignment({ id: 'a2', member_id: 'm2', is_leader: false }),
-        assignment({ id: 'a3', member_id: 'm3', is_leader: false }),
-        assignment({ id: 'a4', member_id: 'm4', is_leader: false }),
+        backupAssignment({ id: 'a2', member_id: 'm2' }),
+        backupAssignment({ id: 'a3', member_id: 'm3' }),
+        backupAssignment({ id: 'a4', member_id: 'm4' }),
       ],
       all_members: [
         roleMember(),
-        member({ id: 'm2' }),
-        member({ id: 'm3' }),
-        member({ id: 'm4' }),
+        member({ id: 'm2', roles: [backupMemberRole] }),
+        member({ id: 'm3', roles: [backupMemberRole] }),
+        member({ id: 'm4', roles: [backupMemberRole] }),
       ],
       rules: [
         {
@@ -313,8 +351,8 @@ describe('ScheduleValidator stage enforcement', () => {
 
   /** A draft with no leader and one backup: two deferrable gaps at once. */
   const partialContext = (stage?: 'draft' | 'final') => context({
-    existing_assignments: [assignment({ id: 'a1', member_id: 'm2', is_leader: false })],
-    all_members: [roleMember(), member({ id: 'm2' })],
+    existing_assignments: [backupAssignment({ id: 'a1', member_id: 'm2' })],
+    all_members: [roleMember(), member({ id: 'm2', roles: [backupMemberRole] })],
     rules: backupRules,
     validation_stage: stage,
   });
@@ -344,10 +382,10 @@ describe('ScheduleValidator stage enforcement', () => {
       existing_assignments: [
         assignment({ id: 'a1', member_id: 'm1', is_leader: true }),
         assignment({ id: 'a2', member_id: 'm2', is_leader: true }),
-        assignment({ id: 'a3', member_id: 'm3', is_leader: false }),
-        assignment({ id: 'a4', member_id: 'm4', is_leader: false }),
-        assignment({ id: 'a5', member_id: 'm5', is_leader: false }),
-        assignment({ id: 'a6', member_id: 'm6', is_leader: false }),
+        backupAssignment({ id: 'a3', member_id: 'm3' }),
+        backupAssignment({ id: 'a4', member_id: 'm4' }),
+        backupAssignment({ id: 'a5', member_id: 'm5' }),
+        backupAssignment({ id: 'a6', member_id: 'm6' }),
         // m1 is already a leader; giving m1 a second row is the "leader is also
         // doing another job" case, which is a hard duplicate, not a gap.
         assignment({ id: 'a7', member_id: 'm1', is_leader: false }),
@@ -355,7 +393,10 @@ describe('ScheduleValidator stage enforcement', () => {
       all_members: [
         roleMember(),
         member({ id: 'm2', roles: [roleMemberRole] }),
-        member({ id: 'm3' }), member({ id: 'm4' }), member({ id: 'm5' }), member({ id: 'm6' }),
+        member({ id: 'm3', roles: [backupMemberRole] }),
+        member({ id: 'm4', roles: [backupMemberRole] }),
+        member({ id: 'm5', roles: [backupMemberRole] }),
+        member({ id: 'm6', roles: [backupMemberRole] }),
       ],
       rules: backupRules,
     });
