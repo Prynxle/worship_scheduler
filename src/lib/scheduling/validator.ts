@@ -244,7 +244,7 @@ export class ScheduleValidator {
 
   private checkBackupCount(): ValidationResult[] {
     const results: ValidationResult[] = [];
-    const backups = this.context.existing_assignments.filter((assignment) => isBackupAssignment(assignment, this.context.all_members));
+    const backups = this.context.existing_assignments.filter((assignment) => isBackupAssignment(assignment));
     const { min: minRequired, max: maxAllowed } = backupRuleNumbers(this.context);
 
     if (backups.length < minRequired) {
