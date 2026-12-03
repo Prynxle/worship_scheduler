@@ -10,6 +10,20 @@ describe('validateAvailabilityInput', () => {
     }
   });
 
+  it('requires a reason for new unavailability submissions', () => {
+    const missing = validateAvailabilityInput({ type: 'weekly', week_number: 3, month: 8, year: 2026 }, { requireReason: true });
+    expect(missing).toEqual({ ok: false, error: 'A reason is required for each unavailability entry.' });
+
+    const blank = validateAvailabilityInput({ type: 'weekly', week_number: 3, month: 8, year: 2026, reason: '   ' }, { requireReason: true });
+    expect(blank).toEqual({ ok: false, error: 'A reason is required for each unavailability entry.' });
+  });
+
+  it('trims reason for new unavailability submissions', () => {
+    const result = validateAvailabilityInput({ type: 'date', date: '2026-09-20', reason: '  Travel  ' }, { requireReason: true });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.reason).toBe('Travel');
+  });
+
   it('accepts numeric string week number, month, and year', () => {
     const result = validateAvailabilityInput({ type: 'weekly', week_number: '2', month: '8', year: '2026' });
     expect(result.ok).toBe(true);

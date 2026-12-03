@@ -123,7 +123,7 @@ export function AvailabilityCalendar({
                   <div className="flex flex-wrap items-center gap-2">
                     {weekAvail.length > 0 ? (
                       weekAvail.map((avail) => (
-                        <Badge key={avail.id} className={getStatusColor(avail.status)}>
+                        <Badge key={avail.id} className={getStatusColor(avail.status)} title={avail.reason?.trim() || 'No reason provided'}>
                           {avail.status === 'approved' ? 'Unavailable' : 'Pending'}
                         </Badge>
                       ))
