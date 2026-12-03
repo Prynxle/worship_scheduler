@@ -24,7 +24,7 @@ vi.mock('@/lib/auth/server', () => ({
   isStaff: (role: string) => role === 'admin' || role === 'coordinator',
 }));
 
-const { PUT } = await import('./route');
+const { POST, PUT } = await import('./route');
 
 const staff = {
   authId: 'auth-1', userId: 'user-1', memberId: null, churchId: 'church-1',
@@ -164,8 +164,8 @@ describe('PUT /api/availability — access', () => {
 });
 
 describe('PUT /api/availability — current-submission guard', () => {
-  it('returns 409 when the target row’s month already has a current submission, and never updates', async () => {
-    resetTables({ submission: { id: 'sub-1' } });
+  it('returns 409 when the target row has a current submission awaiting review, and never updates', async () => {
+    resetTables({ submission: { id: 'sub-1', status: 'submitted' } });
 
     const response = await PUT(put({ id: 'a-1', status: 'approved' }) as never);
 
@@ -177,6 +177,22 @@ describe('PUT /api/availability — current-submission guard', () => {
     expect(table('availability').calls.some((call) => call.op === 'update')).toBe(false);
   });
 
+  it('allows updating a row that belongs to an approved current submission', async () => {
+    resetTables({
+      target: { member_id: 'm-1', month: 2, year: 2026, date: null, submission_id: 'sub-1' },
+      submission: { id: 'sub-1', status: 'approved' },
+      updated: { id: 'a-1', status: 'rejected', submission_id: 'sub-1' },
+    });
+
+    const response = await PUT(put({ id: 'a-1', status: 'rejected' }) as never);
+
+    expect(response.status).toBe(200);
+    expect(filters('availability', 'update', 'eq')).toEqual([
+      ['id', 'a-1'],
+      ['church_id', 'church-1'],
+      ['submission_id', 'sub-1'],
+    ]);
+  });
   it('checks the submission for the row’s own member, church, month and year', async () => {
     resetTables({ submission: null });
 
@@ -297,5 +313,31 @@ describe('PUT /api/availability — legacy path unchanged', () => {
 
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({ error: 'Could not update availability.' });
+  });
+});
+
+function post(body: unknown): Request {
+  return new Request('https://app.test/api/availability', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+describe('POST /api/availability', () => {
+  it('rejects missing reason for new availability submissions', async () => {
+    getAuthContext.mockResolvedValue({ ...staff, role: 'member' as const, memberId: 'member-1' });
+    const response = await POST(post({ type: 'weekly', week_number: 1, month: 2, year: 2026 }) as never);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: 'A reason is required for each unavailability entry.' });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('rejects blank reason for new availability submissions', async () => {
+    getAuthContext.mockResolvedValue({ ...staff, role: 'member' as const, memberId: 'member-1' });
+    const response = await POST(post({ type: 'date', date: '2026-03-20', reason: '  ' }) as never);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: 'A reason is required for each unavailability entry.' });
+    expect(from).not.toHaveBeenCalled();
   });
 });

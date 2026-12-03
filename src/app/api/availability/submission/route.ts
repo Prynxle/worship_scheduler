@@ -66,11 +66,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'A valid month, year, and list of up to 50 unavailability entries are required.' }, { status: 400 });
     }
     const entries: Array<Record<string, string | number | undefined>> = [];
-    for (const item of body.entries) {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) return NextResponse.json({ error: 'Each unavailability entry must be an object.' }, { status: 400 });
+    for (const [index, item] of body.entries.entries()) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return NextResponse.json({ error: `Entry ${index + 1}: each unavailability entry must be an object.` }, { status: 400 });
       const value = item as Record<string, unknown>;
-      const validated = validateAvailabilityInput({ ...value, month: parsedMonth.month, year: parsedMonth.year });
-      if (!validated.ok) return NextResponse.json({ error: validated.error }, { status: 400 });
+      const validated = validateAvailabilityInput(
+        { ...value, month: parsedMonth.month, year: parsedMonth.year },
+        { requireReason: true },
+      );
+      if (!validated.ok) return NextResponse.json({ error: `Entry ${index + 1}: ${validated.error}` }, { status: 400 });
       if (validated.value.date) {
         const date = new Date(`${validated.value.date.slice(0, 10)}T00:00:00Z`);
         const endDate = new Date(`${(validated.value.end_date ?? validated.value.date).slice(0, 10)}T00:00:00Z`);
