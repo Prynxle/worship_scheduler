@@ -420,6 +420,7 @@ export default function AvailabilityPage() {
                             }`
                           : availability.type}
                       </div>
+                      <p className="mt-1 text-sm text-muted-foreground break-words whitespace-pre-wrap">{availability.reason?.trim() || 'No reason provided'}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span

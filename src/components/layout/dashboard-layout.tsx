@@ -24,6 +24,21 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     setSidebarOpen(false);
   }, [pathname]);
 
+  // The dashboard shell scrolls `main` internally; lock document scroll so the
+  // root body (shared with the landing page) does not add an outer page scrollbar.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+    };
+  }, []);
+
   // The member workspace is a single self-contained page: the sidebar only ever
   // offered "My workspace" there, so it is dropped along with its mobile sheet,
   // and the header's sign-out button replaces the sidebar's. Staff shells keep
@@ -35,7 +50,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     // regardless of the root body's scroll behavior (the landing page must
     // scroll the document; the dashboard must not). dvh also tracks mobile
     // browser chrome, avoiding the bottom overflow 100vh causes.
-    <div className="flex h-dvh overflow-hidden bg-background">
+    <div data-dashboard-shell className="flex h-dvh overflow-hidden bg-background">
       {!standalone && (
         <>
           <div className="hidden lg:flex">

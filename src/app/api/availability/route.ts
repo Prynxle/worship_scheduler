@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   if (!context?.memberId) return NextResponse.json({ error: 'Only active members can submit availability.' }, { status: 403 });
 
   const body = await request.json();
-  const validated = validateAvailabilityInput(body ?? {});
+  const validated = validateAvailabilityInput(body ?? {}, { requireReason: true });
   if (!validated.ok) {
     return NextResponse.json({ error: validated.error }, { status: 400 });
   }
