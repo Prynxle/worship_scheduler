@@ -216,14 +216,11 @@ describe('POST /api/schedule/[serviceId]/publish', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('publishes scheduling conflicts when the coordinator-wide override is recorded', async () => {
-    const inactive = member({ id: 'm-inactive', full_name: 'Inactive', status: 'inactive' });
-    const stored = [
-      ...completeStored,
-      storedAssignment({ id: 'a-leader-2', member_id: backups[0].id, role_id: leaderRole.id, is_leader: true, member: backups[0], role: leaderRole }),
-      storedAssignment({ id: 'a-inactive', member_id: inactive.id, role_id: backupRole.id, is_leader: false, member: inactive, role: backupRole }),
-    ];
-    loadScheduleData.mockResolvedValue(contextData({ members: [leader, inactive, ...backups, guitarist], assignments: stored }));
+  it('publishes an incomplete lineup when the coordinator-wide override is recorded', async () => {
+    // Not the gap-free fixture: this lineup has no leader, no backups and no
+    // guitarist, so publishing proves the stored coordinator-wide licence clears
+    // both the waived hard findings and the reported gaps.
+    loadScheduleData.mockResolvedValue(contextData({ assignments: [] }));
     serviceQuery.maybeSingle.mockResolvedValue({ data: service({ active_overrides: { coordinator_override: true } }), error: null });
 
     const response = await callPost();
@@ -231,8 +228,27 @@ describe('POST /api/schedule/[serviceId]/publish', () => {
 
     expect(response.status).toBe(200);
     expect(body.results).toEqual([]);
+    expect(body.unfilled_positions).toEqual([]);
+    // The suppression is disclosed: every waived hard check is named.
+    expect(body.overridden_checks).toEqual(expect.arrayContaining([
+      'leader_count_missing',
+      'backup_count_min',
+      'required_instrument_missing',
+    ]));
     expect(body.active_overrides).toEqual({ coordinator_override: true });
     expect(rpc).toHaveBeenCalledWith('publish_service_schedule', expect.objectContaining({ p_service_id: 'service-week-1' }));
+  });
+
+  it('refuses the same incomplete lineup without the coordinator override, reporting the gaps', async () => {
+    loadScheduleData.mockResolvedValue(contextData({ assignments: [] }));
+
+    const response = await callPost();
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.results.some((item: { check: string; severity: string }) => item.check === 'required_instrument_missing' && item.severity === 'critical')).toBe(true);
+    expect(body.unfilled_positions.map((gap: { role_name: string }) => gap.role_name)).toEqual(expect.arrayContaining(['Worship Leader', 'Backup', 'Guitar 1']));
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('publishes a lineup whose availability conflict is covered by a recorded licence', async () => {

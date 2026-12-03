@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyOverrides, hasActiveOverrides, unfilledFrom } from './gaps';
+import { applyOverrides, hasActiveOverrides, unfilledFrom, unfilledPositionsForService } from './gaps';
 import type { ScheduleContext, ValidationResult } from '../types/scheduling';
 import type {
   Instrument,
@@ -14,7 +14,9 @@ import type {
  *
  * `unfilledFrom` is the WRITE-side gap authority: it is what the assignments route
  * persists, so a test failure here means a stored gap list can disagree with the
- * lineup sitting next to it.
+ * lineup sitting next to it. `unfilledPositionsForService` is the reported-gap
+ * authority every lifecycle surface calls: it is `unfilledFrom` plus the single
+ * coordinator-wide suppression, and nothing else.
  *
  * `applyOverrides` is the coordinator licence surface, and it is the highest-risk
  * code in the change: it is the one place where a `critical` deliberately becomes a
@@ -220,6 +222,43 @@ describe('unfilledFrom: the write-side gap authority', () => {
       expect(gap.eligible_candidates).toEqual([]);
       expect(gap.rejected_candidates).toEqual([]);
     }
+  });
+});
+
+describe('unfilledPositionsForService: the reported-gap authority', () => {
+  /**
+   * A context and lineup that genuinely produce gaps: no leader, one of three
+   * backups, and an unstaffed required guitar. Suppression is only proven when
+   * there was something real to suppress.
+   */
+  function gappedFixture() {
+    const ctx = context({ rules: backupRule(3), instruments: [guitar] });
+    const lineup = fullLineup(1).filter((item) => !item.is_leader);
+    const realGaps = unfilledFrom(ctx, lineup);
+    expect(realGaps.length).toBeGreaterThan(0);
+    return { ctx, lineup, realGaps };
+  }
+
+  it('returns no gaps for a stored coordinator-wide override, even when the lineup has real gaps', () => {
+    const { ctx, lineup } = gappedFixture();
+
+    expect(unfilledPositionsForService(ctx, lineup, { coordinator_override: true })).toEqual([]);
+  });
+
+  it('returns the normal gap list for an absent, empty, false, or narrower licence', () => {
+    const { ctx, lineup, realGaps } = gappedFixture();
+
+    for (const overrides of [
+      undefined,
+      {},
+      { coordinator_override: false },
+      { availability: true },
+      { instrument_qualification: true },
+    ]) {
+      expect(unfilledPositionsForService(ctx, lineup, overrides)).toEqual(realGaps);
+    }
+    // The fixture's gaps are non-empty, so the assertions above are not vacuous.
+    expect(realGaps.length).toBeGreaterThan(0);
   });
 });
 

@@ -4,7 +4,7 @@ import { jsonError } from '@/lib/api/errors';
 import { isStaleDraft } from '@/lib/scheduling/availability-reset';
 import { loadScheduleData } from '@/lib/scheduling/schedule-data';
 import { ScheduleValidator } from '@/lib/scheduling/validator';
-import { applyOverrides, hasActiveOverrides, unfilledFrom } from '@/lib/scheduling/gaps';
+import { applyOverrides, hasActiveOverrides, unfilledPositionsForService } from '@/lib/scheduling/gaps';
 import { ScheduleAssignment, Service, ServiceActiveOverrides } from '@/lib/types/database';
 
 /** Fixed copy, byte-identical to the other stale-schedule refusals. */
@@ -147,21 +147,21 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ ser
 
     // The write-side gap authority: recomputed from the lineup about to be written,
     // so `services.unfilled_positions` and the stored assignments cannot disagree.
-    const unfilledPositions = overrides.coordinator_override
-      ? []
-      : unfilledFrom({
-          service,
-          church_id: auth.churchId,
-          month: service.month,
-          year: service.year,
-          week_number: service.week_number,
-          existing_assignments: assignments,
-          available_members: data.members,
-          all_members: data.members,
-          rules: data.rules,
-          config: data.config,
-          instruments: data.instruments,
-        }, assignments);
+    // The explicit coordinator-wide licence suppresses the gaps; that suppression
+    // is disclosed through `overridden_checks` below.
+    const unfilledPositions = unfilledPositionsForService({
+      service,
+      church_id: auth.churchId,
+      month: service.month,
+      year: service.year,
+      week_number: service.week_number,
+      existing_assignments: assignments,
+      available_members: data.members,
+      all_members: data.members,
+      rules: data.rules,
+      config: data.config,
+      instruments: data.instruments,
+    }, assignments, overrides);
 
     const { data: version, error } = await admin.rpc('replace_service_assignments', {
       p_church_id: auth.churchId,

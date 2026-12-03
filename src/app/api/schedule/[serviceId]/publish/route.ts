@@ -4,7 +4,7 @@ import { jsonError } from '@/lib/api/errors';
 import { isStaleDraft } from '@/lib/scheduling/availability-reset';
 import { loadScheduleData } from '@/lib/scheduling/schedule-data';
 import { ScheduleValidator } from '@/lib/scheduling/validator';
-import { applyOverrides, unfilledFrom } from '@/lib/scheduling/gaps';
+import { applyOverrides, unfilledPositionsForService } from '@/lib/scheduling/gaps';
 import { isServiceValidatedForVersion } from '@/lib/scheduling/month-workflow';
 import { Service } from '@/lib/types/database';
 
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ se
       validation_stage: 'final',
     }).validate();
     const { results, overridden_checks } = applyOverrides(proposed, service.active_overrides);
-    const unfilledPositions = unfilledFrom({ service, church_id: auth.churchId, month: service.month, year: service.year, week_number: service.week_number, existing_assignments: assignments, available_members: data.members, all_members: data.members, rules: data.rules, config: data.config, instruments: data.instruments }, assignments);
+    const unfilledPositions = unfilledPositionsForService({ service, church_id: auth.churchId, month: service.month, year: service.year, week_number: service.week_number, existing_assignments: assignments, available_members: data.members, all_members: data.members, rules: data.rules, config: data.config, instruments: data.instruments }, assignments, service.active_overrides);
     const critical = results.filter((item) => item.severity === 'critical');
     if (critical.length) return NextResponse.json({ error: 'The schedule now has hard constraint conflicts and must be revised and validated again.', results, overridden_checks, unfilled_positions: unfilledPositions }, { status: 422 });
     const { error } = await admin.rpc('publish_service_schedule', {
@@ -71,7 +71,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ se
       if (error.code === 'W0004') return jsonError(409, 'schedule_pending_regeneration', STALE_SCHEDULE_MESSAGE);
       return NextResponse.json({ error: error.message }, { status: error.code === '42501' ? 403 : 409 });
     }
-    return NextResponse.json({ status: 'published', published_by: auth.userId, published_at: new Date().toISOString(), results, overridden_checks, active_overrides: service.active_overrides ?? {} });
+    // `unfilled_positions` is additive: callers that ignore it keep working, and
+    // the publish surface can disclose a coordinator-suppressed gap list the same
+    // way the validate surface does instead of only naming the waived checks.
+    return NextResponse.json({ status: 'published', published_by: auth.userId, published_at: new Date().toISOString(), results, overridden_checks, unfilled_positions: unfilledPositions, active_overrides: service.active_overrides ?? {} });
   } catch (error) {
     if (error instanceof SyntaxError) return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not publish the schedule.' }, { status: 500 });

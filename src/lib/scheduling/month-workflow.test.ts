@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   activeMonthServices,
   deriveMonthStatus,
+  finalValidateService,
   isServiceValidatedForVersion,
   serviceNeedsValidation,
   summarizeMonth,
   type MonthServiceLike,
 } from './month-workflow';
+import type { ScheduleData } from './schedule-data';
+import type { Instrument, Service } from '../types/database';
 
 /**
  * Contract tests for the CLIENT-SIDE month derivation.
@@ -147,6 +150,66 @@ describe('summarizeMonth', () => {
     expect(summary.status).toBe('validated');
     expect(summary.notReady).toEqual([]);
     expect(summary.incomplete).toEqual([]);
+  });
+});
+
+const guitar: Instrument = {
+  id: 'instrument-guitar', ministry_id: 'ministry-1', name: 'Guitar',
+  is_required: true, min_count: 1, max_count: 1, slot_counts: false, created_at: '',
+};
+
+function finalService(overrides: Partial<Service> = {}): Service {
+  return {
+    id: 'service-week-1', church_id: 'church-1', ministry_id: 'ministry-1',
+    date: '2026-10-04', week_number: 1, month: 10, year: 2026,
+    service_type: 'sunday', status: 'draft', schedule_version: 3,
+    unfilled_positions: [], active_overrides: {}, created_at: '', updated_at: '',
+    ...overrides,
+  };
+}
+
+/** An incomplete month: no assignments at all, but real positions to fill. */
+function incompleteScheduleData(): ScheduleData {
+  return {
+    members: [],
+    roles: [],
+    instruments: [guitar],
+    rules: [{ rule_type: 'backup_count', severity: 'critical', rule_config: { min_required: 3, max_allowed: 3 } }],
+    config: {},
+    services: [],
+    assignments: [],
+    monthlyAssignments: [],
+  };
+}
+
+describe('finalValidateService', () => {
+  it('clears findings and gaps for an incomplete lineup when the coordinator-wide override is recorded', async () => {
+    const outcome = await finalValidateService(
+      finalService({ active_overrides: { coordinator_override: true } }),
+      incompleteScheduleData(),
+      'church-1',
+    );
+
+    expect(outcome.results).toEqual([]);
+    expect(outcome.criticals).toEqual([]);
+    expect(outcome.overridden_checks).toEqual(expect.arrayContaining([
+      'leader_count_missing',
+      'backup_count_min',
+      'required_instrument_missing',
+    ]));
+    expect(outcome.unfilled_positions).toEqual([]);
+  });
+
+  it('keeps the criticals and gaps for the same incomplete lineup without the override', async () => {
+    const outcome = await finalValidateService(finalService(), incompleteScheduleData(), 'church-1');
+
+    expect(outcome.criticals.map((item) => item.check)).toEqual(expect.arrayContaining([
+      'leader_count_missing',
+      'backup_count_min',
+      'required_instrument_missing',
+    ]));
+    expect(outcome.unfilled_positions.length).toBeGreaterThan(0);
+    expect(outcome.overridden_checks).toEqual([]);
   });
 });
 

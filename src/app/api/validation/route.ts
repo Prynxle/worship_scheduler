@@ -4,7 +4,7 @@ import { jsonError } from '@/lib/api/errors';
 import { isStaleDraft } from '@/lib/scheduling/availability-reset';
 import { loadScheduleData } from '@/lib/scheduling/schedule-data';
 import { ScheduleValidator } from '@/lib/scheduling/validator';
-import { applyOverrides, unfilledFrom } from '@/lib/scheduling/gaps';
+import { applyOverrides, unfilledPositionsForService } from '@/lib/scheduling/gaps';
 import { serviceNeedsValidation } from '@/lib/scheduling/month-workflow';
 import { Service } from '@/lib/types/database';
 
@@ -44,14 +44,16 @@ export async function POST(request: NextRequest) {
     // draft stage would let a partial month be marked validated.
     const proposed = await new ScheduleValidator({ service, church_id: auth.churchId, month: service.month, year: service.year, week_number: service.week_number, existing_assignments: assignments, monthly_assignments: data.monthlyAssignments.filter((item) => item.service_id !== service.revision_of), available_members: data.members, all_members: data.members, rules: data.rules, config: data.config, instruments: data.instruments, validation_stage: 'final' }).validate();
     // The service's recorded licences are honoured here, so a lineup a coordinator
-    // deliberately overrode can still be validated. Only the two allowlisted axes
-    // are affected, and `validate_service_schedule` independently re-asserts the
-    // non-overridable rules in SQL, so this is a second line of defence, not the only one.
+    // deliberately overrode can still be validated. `coordinator_override` clears
+    // every finding AND the gap list below, while the two narrow axes only
+    // downgrade their matching checks. `validate_service_schedule` independently
+    // re-asserts the non-overridable rules in SQL, so this is a second line of
+    // defence, not the only one.
     const { results, overridden_checks } = applyOverrides(proposed, service.active_overrides);
     const critical = results.filter((result) => result.severity === 'critical');
     const warnings = results.filter((result) => result.severity === 'warning');
     const suggestions = results.filter((result) => result.severity === 'suggestion');
-    const unfilledPositions = unfilledFrom({ service, church_id: auth.churchId, month: service.month, year: service.year, week_number: service.week_number, existing_assignments: assignments, available_members: data.members, all_members: data.members, rules: data.rules, config: data.config, instruments: data.instruments }, assignments);
+    const unfilledPositions = unfilledPositionsForService({ service, church_id: auth.churchId, month: service.month, year: service.year, week_number: service.week_number, existing_assignments: assignments, available_members: data.members, all_members: data.members, rules: data.rules, config: data.config, instruments: data.instruments }, assignments, service.active_overrides);
     if (critical.length) return NextResponse.json({ valid: false, results, overridden_checks, unfilled_positions: unfilledPositions, summary: { total: results.length, critical: critical.length, warnings: warnings.length, suggestions: suggestions.length } }, { status: 422 });
     const { error: transitionError } = await admin.rpc('validate_service_schedule', {
       p_church_id: auth.churchId,

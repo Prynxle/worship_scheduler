@@ -1,7 +1,7 @@
 import { Service } from '@/lib/types/database';
 import { ScheduleData } from './schedule-data';
 import { ScheduleValidator } from './validator';
-import { applyOverrides, unfilledFrom } from './gaps';
+import { applyOverrides, unfilledPositionsForService } from './gaps';
 import { UnfilledPosition, ValidationResult } from '@/lib/types/scheduling';
 
 /**
@@ -192,6 +192,11 @@ export function summarizeMonth(active: readonly MonthServiceLike[]): MonthPipeli
  * The full final-stage validation for one service, identical to the surface the
  * single-service `validate` route runs: `ScheduleValidator` at `'final'` (no
  * deferral), coordinator overrides applied, unfilled positions recomputed.
+ *
+ * The recorded `coordinator_override` clears the findings AND suppresses the
+ * reported gaps; the narrower licences do neither (they downgrade only their
+ * matching finding). `overridden_checks` discloses every finding the licence
+ * actually waived.
  */
 export async function finalValidateService(service: Service, data: ScheduleData, churchId: string): Promise<ServiceValidationOutcome> {
   const assignments = data.assignments.filter((assignment) => assignment.service_id === service.id);
@@ -211,7 +216,7 @@ export async function finalValidateService(service: Service, data: ScheduleData,
     validation_stage: 'final',
   }).validate();
   const { results, overridden_checks } = applyOverrides(proposed, service.active_overrides);
-  const unfilledPositions = unfilledFrom({
+  const unfilledPositions = unfilledPositionsForService({
     service,
     church_id: churchId,
     month: service.month,
@@ -223,7 +228,7 @@ export async function finalValidateService(service: Service, data: ScheduleData,
     rules: data.rules,
     config: data.config,
     instruments: data.instruments,
-  }, assignments);
+  }, assignments, service.active_overrides);
   return {
     results,
     overridden_checks,

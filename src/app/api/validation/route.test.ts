@@ -222,6 +222,34 @@ describe('POST /api/validation', () => {
       .toMatchObject({ severity: 'warning', deferred_until: 'publish' });
   });
 
+  it('validates a service with a stored coordinator override even when hard findings and unfilled positions exist (GH #182)', async () => {
+    // The recorded coordinator-wide licence is the coordinator's decision that
+    // this lineup is complete. Validation must neither refuse on the waived hard
+    // findings nor keep reporting gaps next to a validated service.
+    loadScheduleData.mockResolvedValue(contextData({ assignments: [] }));
+    serviceQuery.maybeSingle.mockResolvedValue({ data: service({ active_overrides: { coordinator_override: true } }), error: null });
+
+    const response = await callPost();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.valid).toBe(true);
+    expect(body.results).toEqual([]);
+    expect(body.status).toBe('validated');
+    // Suppression is disclosed, never silent: every waived hard check is named.
+    expect(body.overridden_checks).toEqual(expect.arrayContaining([
+      'leader_count_missing',
+      'backup_count_min',
+      'required_instrument_missing',
+    ]));
+    expect(body.unfilled_positions).toEqual([]);
+    expect(body.is_complete).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('validate_service_schedule', expect.objectContaining({
+      p_service_id: 'service-week-1',
+      p_validation_results: [],
+    }));
+  });
+
   it('does NOT honour an override for a hard rule, even when the service claims one', async () => {
     // Two leaders, with an availability licence on file. The licence must not
     // reach leader_count_multiple.

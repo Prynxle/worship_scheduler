@@ -14,6 +14,14 @@ import {
  * positions are unfilled, and which validation findings a coordinator is
  * licensed to override.
  *
+ * `unfilledFrom` is the pure computation; `unfilledPositionsForService` is the
+ * caller-facing entry point every lifecycle surface uses, because it also
+ * honours the recorded coordinator-wide licence. A surface that recomputes gaps
+ * for a service the coordinator has explicitly overridden must disclose no gap
+ * rows: the override is the coordinator's recorded decision that the service is
+ * complete. The narrower `availability` / `instrument_qualification` licences
+ * change nothing here — they never suppress an unfilled position.
+ *
  * This is deliberately not the read path. `GET /api/schedule` serves the
  * persisted `services.unfilled_positions` column, so the editor shows exactly
  * what the last write computed. Two authorities on the read path would mean two
@@ -40,6 +48,10 @@ function gap(overrides: Omit<UnfilledPosition, 'eligible_candidates' | 'rejected
  *
  * Driven by `requiredPositions` so a manual edit can never produce a gap list
  * describing a different set of positions than the generator tried to fill.
+ *
+ * This is the pure computation and knows nothing about coordinator licences.
+ * Callers that are deciding whether to REPORT gaps for a service must use
+ * `unfilledPositionsForService`.
  */
 export function unfilledFrom(context: ScheduleContext, assignments: ScheduleAssignment[]): UnfilledPosition[] {
   const service = context.service;
@@ -77,6 +89,22 @@ export function unfilledFrom(context: ScheduleContext, assignments: ScheduleAssi
     }
   }
   return gaps;
+}
+
+/**
+ * The caller-facing gap authority: the unfilled positions to REPORT for a
+ * service, after its recorded licences are taken into account.
+ *
+ * ONLY the explicit coordinator-wide licence suppresses gaps. The narrow
+ * `availability` / `instrument_qualification` licences do not: they downgrade
+ * their matching finding, they never make an unfilled position disappear.
+ */
+export function unfilledPositionsForService(
+  context: ScheduleContext,
+  assignments: ScheduleAssignment[],
+  overrides: ServiceActiveOverrides | undefined,
+): UnfilledPosition[] {
+  return overrides?.coordinator_override === true ? [] : unfilledFrom(context, assignments);
 }
 
 /**
