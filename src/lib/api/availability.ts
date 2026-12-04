@@ -22,7 +22,7 @@ export type AvailabilityInput = {
   year?: number;
   date?: string;
   end_date?: string;
-  reason?: string;
+  reason: string;
 };
 
 export type AvailabilityValidationResult =
@@ -31,6 +31,18 @@ export type AvailabilityValidationResult =
 
 function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
+}
+
+function normalizeReason(
+  body: Record<string, unknown>,
+  requireReason: boolean,
+): { ok: true; reason: string } | { ok: false; error: string } {
+  const raw = stringOrUndefined(body.reason);
+  const reason = raw?.trim() ?? '';
+  if (requireReason && reason.length === 0) {
+    return { ok: false, error: 'A reason is required for each unavailability entry.' };
+  }
+  return { ok: true, reason };
 }
 
 function toInteger(value: unknown): number | undefined {
@@ -44,15 +56,14 @@ export function validateAvailabilityInput(
   options: { requireReason?: boolean } = {},
 ): AvailabilityValidationResult {
   const { type, week_number, date, end_date, month, year } = body;
+  const requireReason = options.requireReason === true;
+  const reasonResult = normalizeReason(body, requireReason);
+  if (!reasonResult.ok) return reasonResult;
 
   if (typeof type !== 'string' || !AVAILABILITY_TYPES.has(type)) {
     return { ok: false, error: 'A valid availability type is required.' };
   }
   const availabilityType = type as Availability['type'];
-  const reason = stringOrUndefined(body.reason)?.trim();
-  if (options.requireReason && !reason) {
-    return { ok: false, error: 'A reason is required for each unavailability entry.' };
-  }
 
   if (availabilityType === 'weekly') {
     const week = toInteger(week_number);
@@ -67,14 +78,23 @@ export function validateAvailabilityInput(
     if (yearValue === undefined || yearValue < 2000 || yearValue > 2100) {
       return { ok: false, error: 'A valid year is required for weekly availability.' };
     }
-    return { ok: true, value: { type: availabilityType, week_number: week, month: monthValue, year: yearValue, reason } };
+    return {
+      ok: true,
+      value: {
+        type: availabilityType,
+        week_number: week,
+        month: monthValue,
+        year: yearValue,
+        reason: reasonResult.reason,
+      },
+    };
   }
 
   if (availabilityType === 'date') {
     if (typeof date !== 'string' || Number.isNaN(Date.parse(date))) {
       return { ok: false, error: 'A valid date is required for date availability.' };
     }
-    return { ok: true, value: { type: availabilityType, date, reason } };
+    return { ok: true, value: { type: availabilityType, date, reason: reasonResult.reason } };
   }
 
   if (RANGE_TYPES.has(availabilityType)) {
@@ -83,7 +103,7 @@ export function validateAvailabilityInput(
     if (!hasStart || !hasEnd) {
       return { ok: false, error: 'Valid start and end dates are required for this availability type.' };
     }
-    return { ok: true, value: { type: availabilityType, date, end_date, reason } };
+    return { ok: true, value: { type: availabilityType, date, end_date, reason: reasonResult.reason } };
   }
 
   const recurringWeek = toInteger(week_number);
@@ -94,5 +114,5 @@ export function validateAvailabilityInput(
     || recurringYear === undefined || recurringYear < 2000 || recurringYear > 2100) {
     return { ok: false, error: 'Recurring availability requires a valid week, month, and year.' };
   }
-  return { ok: true, value: { type: availabilityType, week_number: recurringWeek, month: recurringMonth, year: recurringYear, reason } };
+  return { ok: true, value: { type: availabilityType, week_number: recurringWeek, month: recurringMonth, year: recurringYear, reason: reasonResult.reason } };
 }

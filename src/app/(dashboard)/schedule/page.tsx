@@ -594,6 +594,8 @@ export default function SchedulePage() {
         onOpenChange={(open) => { if (!open) setEditingId(''); }}
         serviceId={editingService?.id ?? ''}
         scheduleVersion={editingService?.schedule_version ?? 1}
+        serviceDate={editingService?.date}
+        weekNumber={editingService?.week_number}
         assignments={editingService?.assignments ?? []}
         members={members}
         roles={roles}
