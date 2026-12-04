@@ -43,6 +43,21 @@ describe('validateAvailabilityInput', () => {
     expect(validateAvailabilityInput({ type: 'weekly', week_number: 3, month: 8, year: 'abc' }).ok).toBe(false);
   });
 
+  it('requires a trimmed reason when the caller opts in', () => {
+    const missing = validateAvailabilityInput(
+      { type: 'weekly', week_number: 3, month: 8, year: 2026, reason: '   ' },
+      { requireReason: true },
+    );
+    expect(missing).toEqual({ ok: false, error: 'A reason is required for each unavailability entry.' });
+
+    const trimmed = validateAvailabilityInput(
+      { type: 'weekly', week_number: 3, month: 8, year: 2026, reason: '  Work travel  ' },
+      { requireReason: true },
+    );
+    expect(trimmed.ok).toBe(true);
+    if (trimmed.ok) expect(trimmed.value.reason).toBe('Work travel');
+  });
+
   it('rejects unknown or missing availability types', () => {
     expect(validateAvailabilityInput({ type: 'nope' }).ok).toBe(false);
     expect(validateAvailabilityInput({ type: '' }).ok).toBe(false);
