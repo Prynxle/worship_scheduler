@@ -12,9 +12,10 @@ import { getSupabaseClient } from '@/lib/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/loading-skeleton';
+import { useSessionUser } from '@/contexts/session-context';
 
 type StaffMember = { id: string; full_name: string };
-type ReadinessMember = StaffMember & { status: 'missing' | 'submitted' | 'approved' | 'revision_required'; submission_id?: string; revision_note?: string | null };
+type ReadinessMember = StaffMember & { status: 'missing' | 'submitted' | 'approved' | 'revision_required'; submission_id?: string; revision_note?: string | null; unresolved_weeks?: number };
 type ReadinessData = { required_members: number; submitted_count: number; approved_count: number; outstanding_count: number; ready: boolean; ministry_id: string; ministry_name: string; ministries: Array<{ id: string; name: string }>; members: ReadinessMember[] };
 
 async function getAuthHeaders() {
@@ -31,9 +32,10 @@ export default function AvailabilityPage() {
   const [ministryId, setMinistryId] = useState('');
   const [revisionTarget, setRevisionTarget] = useState<ReadinessMember | null>(null);
   const [revisionNote, setRevisionNote] = useState('');
+  const [weekReviseTarget, setWeekReviseTarget] = useState<Availability | null>(null);
+  const [weekRevisionNote, setWeekRevisionNote] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [reviewingAvailabilityId, setReviewingAvailabilityId] = useState<string | null>(null);
-  const reviewingAvailabilityIdRef = useRef<string | null>(null);
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [error, setError] = useState('');
@@ -44,6 +46,10 @@ export default function AvailabilityPage() {
   const [readinessLoadError, setReadinessLoadError] = useState('');
   const availabilityRequest = useRef(0);
   const readinessRequest = useRef(0);
+
+  // SessionGuard already resolved identity; reuse it instead of another identity read.
+  const sessionUser = useSessionUser();
+  const canReview = sessionUser?.role === 'admin' || sessionUser?.role === 'coordinator';
 
   useEffect(() => {
     async function loadMembers() {
@@ -136,39 +142,25 @@ export default function AvailabilityPage() {
     };
   }, [selectedMember, loadAvailability]);
 
-  const reviewRequest = useCallback(async (id: string, status: 'approved' | 'rejected') => {
-    if (reviewingAvailabilityIdRef.current) return;
+  const reviewRequest = useCallback(async (id: string, action: 'approve' | 'revise', note = '') => {
+    if (reviewingAvailabilityId) return;
     setError('');
-
-    if (submission) {
-      setError('This month already has a complete response. Use the monthly submission review workflow instead.');
-      return;
-    }
-
-    reviewingAvailabilityIdRef.current = id;
     setReviewingAvailabilityId(id);
     try {
       const headers = await getAuthHeaders();
       if (!headers) throw new Error('Your session has expired. Please sign in again.');
       const response = await fetch('/api/availability', {
-        method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }),
+        method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action, note }),
       });
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null) as { error?: string } | null;
-        if (response.status === 409) {
-          await loadAvailability();
-        }
-        throw new Error(payload?.error ?? 'Could not update that request.');
-      }
-      setAvailabilities((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
+      const payload = await response.json().catch(() => null) as { error?: string; availability?: Availability } | null;
+      if (!response.ok) throw new Error(payload?.error ?? 'Could not update that request.');
+      if (payload?.availability) setAvailabilities((current) => current.map((item) => (item.id === id ? { ...item, ...payload.availability } : item)));
+      setWeekReviseTarget(null);
+      setWeekRevisionNote('');
+      await Promise.all([loadAvailability(), loadReadiness()]);
     } catch (reviewError) { setError(reviewError instanceof Error ? reviewError.message : 'Could not update that request.'); }
-    finally {
-      reviewingAvailabilityIdRef.current = null;
-      setReviewingAvailabilityId(null);
-    }
-  }, [submission, loadAvailability]);
-  const reviewRequestRef = useRef(reviewRequest);
-  useEffect(() => { reviewRequestRef.current = reviewRequest; }, [reviewRequest]);
+    finally { setReviewingAvailabilityId(null); }
+  }, [reviewingAvailabilityId, loadAvailability, loadReadiness]);
 
   const reviewSubmission = useCallback(async (member: ReadinessMember, action: 'approved' | 'revision_required', note = '') => {
     if (!member.submission_id) return;
@@ -213,6 +205,10 @@ export default function AvailabilityPage() {
       setCurrentMonth(currentMonth + 1);
     }
   };
+
+  // Retired weeks (withdrawn by the member or cleared by a reset) stay in the
+  // table for the record but are no longer part of the live review surface.
+  const visibleAvailabilities = availabilities.filter((availability) => availability.status !== 'rejected');
 
   return (
     <div className="space-y-6">
@@ -261,10 +257,10 @@ export default function AvailabilityPage() {
                   <button type="button" className="min-h-11 min-w-0 flex-1 basis-24 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setSelectedMember(person.id)}>
                     <span className="block truncate text-sm font-medium">{person.full_name}</span>
                     <span className={`text-xs ${person.status === 'approved' ? 'text-primary' : person.status === 'revision_required' ? 'text-destructive' : 'text-muted-foreground'}`}>
-                      {person.status === 'missing' ? 'Not submitted' : person.status === 'revision_required' ? 'Revision requested' : person.status === 'submitted' ? 'Awaiting review' : 'Approved'}
+                      {person.status === 'missing' ? 'Not submitted' : person.status === 'revision_required' ? 'Revision requested' : person.status === 'submitted' ? `Awaiting review${person.unresolved_weeks ? ` · ${person.unresolved_weeks} week${person.unresolved_weeks === 1 ? '' : 's'}` : ''}` : 'Approved'}
                     </span>
                   </button>
-                  {person.status === 'submitted' && person.submission_id ? <div className="flex shrink-0 gap-1"><Button size="sm" onClick={() => void reviewSubmission(person, 'approved')} disabled={reviewing}>Approve</Button><Button size="sm" variant="outline" onClick={() => { setRevisionTarget(person); setRevisionNote(''); }} disabled={reviewing}>Revise</Button></div> : null}
+                  {canReview && person.status === 'submitted' && person.submission_id ? <div className="flex shrink-0 gap-1"><Button size="sm" onClick={() => void reviewSubmission(person, 'approved')} disabled={reviewing} aria-busy={reviewing}>Approve</Button><Button size="sm" variant="outline" onClick={() => { setRevisionTarget(person); setRevisionNote(''); }} disabled={reviewing}>Revise</Button></div> : null}
                 </div>
               ))}
             </div>
@@ -315,88 +311,66 @@ export default function AvailabilityPage() {
           <CardTitle>Unavailability details</CardTitle>
         </CardHeader>
         <CardContent>
-          {availabilityLoading ? <div aria-busy="true" aria-label="Loading unavailability details" role="status" className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : availabilityLoadError ? <p className="text-sm text-destructive">Availability details unavailable.</p> : availabilities.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No unavailability was submitted. An approved monthly submission with no entries means the member is available throughout the month.</p>
-          ) : (() => {
-            const sharedReason = availabilities.find((item) => item.reason?.trim())?.reason?.trim() ?? 'No reason provided';
-            return (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  {availabilities.map((availability) => (
-                    <div
-                      key={availability.id}
-                      className="flex flex-col gap-3 rounded-lg border border-border p-4 hover-surface cursor-default sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-foreground">{selectedMemberName}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {availability.type === 'weekly'
-                            ? `Week ${availability.week_number}${
-                                availability.month != null && availability.year != null
-                                  ? ` · ${new Date(availability.year, availability.month).toLocaleString('en-US', { month: 'long' })} ${availability.year}`
-                                  : ''
-                              }`
-                            : availability.type}
-                        </div>
+          <div className="space-y-2">
+            {availabilityLoading ? <div aria-busy="true" aria-label="Loading unavailability details" role="status" className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : availabilityLoadError ? <p className="text-sm text-destructive">Availability details unavailable.</p> : visibleAvailabilities.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No unavailability was submitted. An approved monthly submission with no entries means the member is available throughout the month.</p>
+            ) : (
+              visibleAvailabilities.map((availability) => {
+                return (
+                  <div
+                    key={availability.id}
+                    className="flex flex-col gap-3 rounded-lg border border-border p-4 hover-surface cursor-default sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-foreground">{selectedMemberName}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {availability.type === 'weekly'
+                          ? `Week ${availability.week_number}${
+                              availability.month != null && availability.year != null
+                                ? ` · ${new Date(availability.year, availability.month).toLocaleString('en-US', { month: 'long' })} ${availability.year}`
+                                : ''
+                            }`
+                          : availability.type}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${
-                            availability.status === 'approved'
-                              ? 'bg-primary/15 text-primary'
-                              : availability.status === 'rejected'
-                              ? 'bg-destructive/15 text-destructive'
-                              : 'bg-[oklch(0.70_0.08_80)]/15 text-[oklch(0.70_0.08_80)]'
-                          }`}
-                        >
-                          {availability.status}
-                        </span>
-                        {availability.status === 'pending' ? (
-                          <>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              // eslint-disable-next-line react-hooks/refs -- handler only, not render-time ref read
-                              onClick={() => { void reviewRequestRef.current(availability.id, 'approved'); }}
-                              disabled={reviewingAvailabilityId !== null}
-                              aria-busy={reviewingAvailabilityId === availability.id}
-                            >
-                              {reviewingAvailabilityId === availability.id ? 'Saving…' : 'Approve'}
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-destructive hover:text-destructive"
-                              onClick={() => { void reviewRequestRef.current(availability.id, 'rejected'); }}
-                              disabled={reviewingAvailabilityId !== null}
-                            >
-                              Reject
-                            </Button>
-                          </>
-                        ) : null}
-                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">{availability.reason || 'No reason provided'}</p>
                     </div>
-                  ))}
-                </div>
-                <div className="rounded-lg border border-border bg-muted/20 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Reason</p>
-                  <p className="mt-2 text-sm text-foreground break-words whitespace-pre-wrap">{sharedReason}</p>
-                </div>
-              </div>
-            );
-          })()}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ${availability.status === 'approved' ? 'bg-primary/15 text-primary' : availability.status === 'revision_required' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground'}`}>
+                        {String(availability.status).replace('_', ' ')}
+                      </span>
+                      {canReview && submission?.status === 'submitted' && availability.submission_id === submission.id && availability.status === 'pending' ? (
+                        <>
+                          <Button variant="outline" size="sm" onClick={() => void reviewRequest(availability.id, 'approve')} disabled={reviewingAvailabilityId !== null} aria-busy={reviewingAvailabilityId === availability.id}>
+                            {reviewingAvailabilityId === availability.id ? 'Saving…' : 'Approve'}
+                          </Button>
+                          <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => { setWeekReviseTarget(availability); setWeekRevisionNote(availability.revision_note ?? ''); }} disabled={reviewingAvailabilityId !== null}>Revise</Button>
+                        </>
+                      ) : null}
+                    </div>
+                    {availability.status === 'revision_required' && availability.revision_note ? <p className="text-sm text-destructive">Revision requested: {availability.revision_note}</p> : null}
+                  </div>
+                );
+              })
+            )}
+          </div>
         </CardContent>
       </Card>
 
       <Dialog open={Boolean(revisionTarget)} onOpenChange={(open) => { if (!open && !reviewing) setRevisionTarget(null); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Request a revision</DialogTitle><DialogDescription>Tell {revisionTarget?.full_name ?? 'the member'} what needs clarification. They must submit the month again before generation can proceed.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Request a revision</DialogTitle><DialogDescription>Tell {revisionTarget?.full_name ?? 'the member'} what needs clarification. They resubmit the whole month, and every week — including approved ones — becomes editable again.</DialogDescription></DialogHeader>
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           <div className="space-y-2"><Label htmlFor="revision-note">Revision note</Label><Textarea id="revision-note" value={revisionNote} onChange={(event) => setRevisionNote(event.target.value)} placeholder="For example: Please confirm whether you are available in week three." /></div>
           <DialogFooter><Button variant="outline" onClick={() => setRevisionTarget(null)} disabled={reviewing}>Cancel</Button><Button disabled={!revisionNote.trim() || reviewing || !revisionTarget} aria-busy={reviewing} onClick={() => revisionTarget && void reviewSubmission(revisionTarget, 'revision_required', revisionNote.trim())}>{reviewing ? 'Sending…' : 'Send revision request'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-
+      <Dialog open={Boolean(weekReviseTarget)} onOpenChange={(open) => { if (!open && !reviewingAvailabilityId) setWeekReviseTarget(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Revise this week</DialogTitle><DialogDescription>Tell the member why week {weekReviseTarget?.week_number ?? ''} needs revision. They can update the reason or remove that week if they are available.</DialogDescription></DialogHeader>
+          <div className="space-y-2"><Label htmlFor="week-revision-note">Revision note</Label><Textarea id="week-revision-note" value={weekRevisionNote} onChange={(event) => setWeekRevisionNote(event.target.value)} placeholder="Explain what needs to change for this week." /></div>
+          <DialogFooter><Button variant="outline" onClick={() => setWeekReviseTarget(null)} disabled={Boolean(reviewingAvailabilityId)}>Cancel</Button><Button disabled={!weekRevisionNote.trim() || !weekReviseTarget || Boolean(reviewingAvailabilityId)} onClick={() => weekReviseTarget && void reviewRequest(weekReviseTarget.id, 'revise', weekRevisionNote.trim())}>{reviewingAvailabilityId === weekReviseTarget?.id ? 'Sending…' : 'Send revision'}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

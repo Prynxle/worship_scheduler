@@ -106,8 +106,6 @@ export function validateAvailabilityInput(
     return { ok: true, value: { type: availabilityType, date, end_date, reason: reasonResult.reason } };
   }
 
-  // Recurring availability is represented as a week within an explicit month,
-  // matching the scheduler's current recurring-week constraint model.
   const recurringWeek = toInteger(week_number);
   const recurringMonth = toInteger(month);
   const recurringYear = toInteger(year);

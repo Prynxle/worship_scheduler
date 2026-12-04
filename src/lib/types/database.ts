@@ -180,8 +180,9 @@ export interface Availability {
   date?: string;
   end_date?: string;
   reason?: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'revision_required';
   submission_id?: string | null;
+  revision_note?: string | null;
   created_at: string;
 }
 
