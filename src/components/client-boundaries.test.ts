@@ -92,11 +92,12 @@ describe('issue #129 runtime responsiveness', () => {
     expect(member).toContain('/api/auth/me');
     expect(member).toContain('Justified profile lookup');
     expect(sessionContext).toContain('useMemo(() => ({ user }), [user])');
+    // Availability no longer renders an identity-dependent reset action, so it
+    // does not need the session context; it must still avoid /api/auth/me above.
     for (const [name, code] of [
       ['sidebar', sidebar],
       ['dashboard', dashboard],
       ['event manager', eventManager],
-      ['availability', availability],
     ] as const) {
       expect(code, name).toContain('useSessionUser');
     }

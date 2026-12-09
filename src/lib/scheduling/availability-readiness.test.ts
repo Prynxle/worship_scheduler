@@ -38,6 +38,7 @@ describe('summarizeAvailabilityReadiness', () => {
       member_id: member.id,
       status: 'submitted' as const,
       revision_note: null,
+      unresolved_weeks: index + 1,
     })));
 
     expect(summary.ready).toBe(false);
@@ -45,6 +46,15 @@ describe('summarizeAvailabilityReadiness', () => {
     expect(summary.approved_count).toBe(0);
     expect(summary.outstanding_count).toBe(3);
     expect(summary.members.every((member) => member.status === 'submitted')).toBe(true);
+    expect(summary.members.map((member) => member.unresolved_weeks)).toEqual([1, 2, 3]);
+  });
+
+  it('passes unresolved-week counts through when they are present', () => {
+    const summary = summarizeAvailabilityReadiness(8, 2026, 'ministry-1', 'Worship', participants, [
+      { id: 'submission-1', member_id: 'member-1', status: 'approved', revision_note: null, unresolved_weeks: 2 },
+    ]);
+
+    expect(summary.members[0]).toMatchObject({ status: 'approved', unresolved_weeks: 2 });
   });
 
   it('supports an explicit no-unavailability submission', () => {

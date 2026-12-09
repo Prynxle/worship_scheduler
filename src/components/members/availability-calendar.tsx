@@ -57,6 +57,7 @@ export function AvailabilityCalendar({
       case 'approved':
         return 'bg-primary/15 text-primary border-primary/20';
       case 'rejected':
+      case 'revision_required':
         return 'bg-destructive/15 text-destructive border-destructive/20';
       default:
         return 'bg-[oklch(0.70_0.08_80)]/15 text-[oklch(0.70_0.08_80)] border-[oklch(0.70_0.08_80)]/20';
@@ -123,8 +124,8 @@ export function AvailabilityCalendar({
                   <div className="flex flex-wrap items-center gap-2">
                     {weekAvail.length > 0 ? (
                       weekAvail.map((avail) => (
-                        <Badge key={avail.id} className={getStatusColor(avail.status)}>
-                          {avail.status === 'approved' ? 'Unavailable' : 'Pending'}
+                        <Badge key={avail.id} className={getStatusColor(avail.status)} title={avail.reason?.trim() || 'No reason provided'}>
+                          {avail.status === 'approved' ? 'Unavailable' : avail.status === 'revision_required' ? 'Revision requested' : 'Pending'}
                         </Badge>
                       ))
                     ) : (

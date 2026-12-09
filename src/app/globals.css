@@ -163,6 +163,11 @@
   html {
     @apply font-sans;
   }
+  html:has([data-dashboard-shell]),
+  body:has([data-dashboard-shell]) {
+    height: 100dvh;
+    overflow: hidden;
+  }
 }
 
 @layer utilities {

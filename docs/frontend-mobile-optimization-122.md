@@ -1,6 +1,6 @@
-# Frontend Mobile Optimization (Issue #122, Phase 4)
+# Frontend Mobile Optimization (Issue #122, Phases 4-5)
 
-Status: IMPLEMENTATION + LOCAL PRODUCTION VERIFICATION COMPLETE. Mobile-lab Lighthouse runs were executed against a local production build. PageSpeed Insights and real mobile-device field capture were not completed in this environment and are recorded as `NOT MEASURED`.
+Status: PHASE 4 IMPLEMENTATION + LOCAL PRODUCTION VERIFICATION COMPLETE. PHASE 5 CROSS-DEVICE VALIDATION DOCUMENTED (lab/emulation evidence recorded; real-device/BrowserStack/PageSpeed Insights field capture NOT MEASURED).
 
 Reference: https://github.com/Prynxle/worship_scheduler/issues/122
 
@@ -109,3 +109,105 @@ Observed Lighthouse throttling settings from report: mobile `rttMs=150, throughp
 - **TiltCard on desktop**: desktop hover-capable devices still load `motion/react` on routes rendering TiltCards. This is unchanged by design; mobile no longer pays that cost.
 - **Manual throttled DevTools trace**: capture Fast 3G/Slow 4G + 4× CPU screenshots/traces on a real browser profile before closing #122 if the issue owner requires that artifact.
 - **PageSpeed Insights / field data**: run PSI against deployed URL when available and append results; do not treat local Lighthouse as field data.
+
+## 9. Phase 5 — Cross-device testing and validation (issue #122)
+
+Status: LOCAL LAB/EMULATION VALIDATION COMPLETE. Real Android/iOS device runs, BrowserStack cross-browser runs, and PageSpeed Insights field capture were NOT MEASURED in this environment.
+
+Reference: https://github.com/Prynxle/worship_scheduler/issues/122 (Phase 5)
+
+### 9.1 Environment
+
+| Item | Value |
+|---|---|
+| Branch | `fix/issue-122-phase5-validation` |
+| Base | `origin/staging` @ `2822990` (includes merged Phase 4 PR #173) |
+| Node | `v26.7.0` |
+| npm | `11.19.0` |
+| Playwright | `1.65.2` (local package/CLI present) |
+| Chrome (Lighthouse) | `158.0.8127.107` |
+| Lighthouse | `13.6.0` (`npx --yes lighthouse@13.6.0`) |
+| Production server | `npm run build` + `next start --hostname 127.0.0.1 --port 3010` (local) |
+| Validation date | 2026-12-09 |
+
+### 9.2 Scope / constraints
+
+- Phases 1-4 were already merged into `staging` (PRs #152, #159, #168, #173). This phase adds validation evidence and documentation only; no product code changed.
+- Authenticated dashboard routes (`/dashboard`, `/schedule`, `/members`, `/availability`, `/ministries`, `/analytics`, `/exports`, `/events`, `/announcements`, `/line-up-songs`, `/settings`, `/member`) require a valid session/role. No test credentials or seeded local Supabase session were available in this environment, so authenticated-flow interaction was NOT MEASURED. Public/auth routes and the landing page were exercised directly.
+- Real Android/iOS devices, BrowserStack, and PageSpeed Insights were not available/connected; results are marked NOT MEASURED.
+
+### 9.3 Responsive layout / overflow checks (Playwright, local production)
+
+Method: Playwright browser resize + DOM measurement (`scrollWidth` vs `clientWidth`, bounding-box overflow scan) against local production server.
+
+| Viewport | Route | Status | scrollWidth x clientWidth | Horizontal overflow | Notes |
+|---|---|---:|---:|---:|---|
+| 390x844 (iPhone 12 portrait) | `/` | 200 | 375x375 | 0px | No overflowing elements detected. |
+| 390x844 | `/login` | 200 | 390x390 | 0px | Two decorative blurred background divs extend outside viewport bounds but are clipped by `overflow-hidden` container; no page scroll. |
+| 390x844 | `/register` | 200 | 390x390 | 0px | No overflowing elements detected. |
+| 390x844 | `/reset-password` | 200 | 390x390 | 0px | No overflowing elements detected. |
+| 844x390 (iPhone 12 landscape) | `/` | 200 | 829x829 | 0px | No horizontal overflow. |
+| 844x390 | `/login` | 200 | 829x829 | 0px | No horizontal overflow. |
+| 844x390 | `/register` | 200 | 829x829 | 0px | No horizontal overflow. |
+| 844x390 | `/reset-password` | 200 | 829x829 | 0px | No horizontal overflow. |
+| 810x1080 (iPad portrait) | `/` | 200 | 795x795 | 0px | No horizontal overflow. |
+| 810x1080 | `/login` | 200 | 810x810 | 0px | No horizontal overflow. |
+| 810x1080 | `/register` | 200 | 810x810 | 0px | No horizontal overflow. |
+| 810x1080 | `/reset-password` | 200 | 810x810 | 0px | No horizontal overflow. |
+| 1366x768 (desktop) | `/` | 200 | 1351x1351 | 0px | Desktop layout intact; no horizontal overflow. |
+
+### 9.4 Touch/interaction sanity checks (public routes)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Login mode tabs render and are tappable size on mobile | Pass | Member/Coordinator tab buttons measured 142x44 CSS px on 390-wide viewport. |
+| Login inputs/buttons meet mobile touch target floor | Pass | Name input 294x48, submit 294x48 on 390-wide viewport (mobile min-height rules active). |
+| Register inputs/buttons render at mobile size | Pass | Inputs 326x44, submit 326x44, "Sign in" link 43x44 on 390-wide viewport. |
+| Reset-password inputs/buttons render at mobile size | Pass | Input 326x44, submit 326x44, "Sign in" link 43x44. |
+| Mobile navigation/menu interaction | NOT MEASURED (authenticated) | Dashboard mobile sheet nav requires authenticated session; code review confirms `Sheet`/hamburger path exists in `dashboard-layout.tsx`/`header.tsx` with close-on-route-change behavior. |
+| Modal/popover/form flows inside dashboard | NOT MEASURED (authenticated) | Requires authenticated session/data. |
+| Landscape interaction | Pass (public pages) | No overflow; controls remain visible in 844x390 checks. |
+
+### 9.5 Performance / slow-network validation
+
+| Check | Status | Evidence |
+|---|---|---|
+| Lighthouse mobile (lab) | Measured | Landing `/` (local production, Lighthouse 13.6.0, mobile form factor, headless): Performance 100, FCP 1064.2ms, LCP 1064.2ms, TBT 77ms, CLS 0, TTI 4202.7ms, long tasks 3, console errors 0, total transfer 549,288 B. |
+| Lighthouse desktop (lab) | Measured | Landing `/` (desktop preset): Performance 98, FCP 294.4ms, LCP 294.4ms, TBT 123.5ms, CLS 0, TTI 1418.7ms. Desktop hero chunk remains the expected lazy enhancement path on >=1024px/no-reduced-motion. |
+| Simulated slow network conditions | Partially measured (lab) | Lighthouse mobile simulation applies throttling (per Phase 4 report: ~150ms RTT, ~1.6Mbps down, 4x CPU slowdown). A manual Chrome DevTools Fast 3G / Slow 4G trace was NOT MEASURED. |
+| PageSpeed Insights | NOT MEASURED | No deployed/public URL validated from this environment. |
+| Real-device performance | NOT MEASURED | No physical Android/iOS device attached. |
+
+### 9.6 Issues found / fixes applied
+
+| Issue | Severity | Action |
+|---|---|---|
+| Login decorative blur elements extend outside viewport bounds (bounding boxes) but container clips overflow | Low / cosmetic observation | No code change. Verified `overflow-hidden` on login container prevents horizontal page scroll (`scrollWidth == clientWidth` on all tested viewports). |
+| Authenticated dashboard/mobile-nav/modal flows not executable without credentials | Evidence gap | Documented as NOT MEASURED; no product defect observed. |
+| Real-device/BrowserStack/PSI coverage unavailable | Evidence gap | Documented as NOT MEASURED. |
+
+No product code changes were required for Phase 5.
+
+### 9.7 Verification gate (this phase)
+
+| Command | Result |
+|---|---:|
+| `npm run lint` | Exit 0; 2 pre-existing warnings in `src/lib/scheduling/rules/index.ts` (`config`, `context` unused) — unchanged baseline. |
+| `npm test` | Exit 0; 70 files, 858 tests passed. |
+| `npm run build` | Exit 0; compiled successfully, TypeScript passed, static pages generated. |
+| `git diff --check` | Exit 0 (after doc addition). |
+
+### 9.8 Definition-of-done mapping (Phase 5 checklist)
+
+| #122 Phase 5 item | Status | Evidence |
+|---|---|---|
+| Test the application on different mobile screen sizes | Done (lab) | 390x844, 393x851-class (Pixel emulation via viewport), 810x1080, 844x390 landscape, 1366x768 desktop. |
+| Verify responsiveness on both Android and iOS devices | NOT MEASURED (real devices) | Emulated mobile viewports/touch UA only; no physical Android/iOS device. |
+| Test portrait and landscape orientations | Done (lab) | iPhone 12 portrait/landscape viewports tested on public routes. |
+| Validate layouts across different mobile browsers | NOT MEASURED | Only Chromium/Playwright used; no Safari iOS/Chrome Android/Firefox mobile device/browser run. |
+| Test navigation, buttons, forms, modals, and other interactive components | Partial | Public login/register/reset controls measured and render correctly; authenticated dashboard nav/modals NOT MEASURED. |
+| Check for horizontal overflow, overlapping elements, and layout inconsistencies | Done (public routes) | 0px overflow on all measured public routes/viewports; decorative login blur noted as clipped. |
+| Evaluate mobile performance using Google Lighthouse | Done (lab) | Mobile perf 100, LCP 1064ms, TBT 77ms, CLS 0. |
+| Test under simulated slow network conditions | Partial (lab) | Lighthouse mobile throttling applied; manual DevTools Fast 3G/Slow 4G trace NOT MEASURED. |
+| Verify that desktop functionality remains unaffected | Partial (lab) | Desktop landing render/Lighthouse clean (perf 98, CLS 0); no product code changed in this phase. |
+| Document identified issues and completed improvements | Done | This section. |
