@@ -64,3 +64,13 @@ Fairness, cooldown, and leader rotation are preferences/warnings; they never ove
 - Never `merge`, `rebase`, `cherry-pick`, `reset --hard`, `checkout --`, force-push, or amend without explicit approval for that exact operation. Preserve uncommitted work, including work you did not create.
 - Commit format: `<type>(<scope>): <description>` with `feat`, `fix`, `docs`, `refactor`, `test`, or `chore`. No AI attribution in commits, PR descriptions, or issues.
 - Before editing, run `git status --short --branch` and `git diff --stat`. After the gate, run `git diff --check` and report the branch, changed files, commands/results, and any remaining blocker.
+
+## Agent runtime
+
+- **Orchestrator** (`zed/agents/orchestrator.md`): entry point. Receives the task, runs the stage chain, and reports to Software Engineer Zedrick.
+- **Planner** (`zed/agents/planner.md`): read-only analysis and implementation plan; also issues final approval after QA.
+- **Decision** (`zed/agents/decision.md`): read-only technical/architecture/scheduling-risk decision.
+- **Builder** (`zed/agents/builder.md`): implements only an approved `READY` plan and runs proportional verification.
+- **QA** (`zed/agents/QA.md`): read-only independent verification; advisory verdict, Planner has final authority.
+
+No-stall rule: after spawning a stage, collect its report before ending the turn. Never end a turn with a stage still running. Never wait on a thread you did not spawn. If subagents cannot be spawned, the orchestrator executes all five stages itself in one pass, sequentially, and labels the report `Self-executed (no subagent runtime)`.
