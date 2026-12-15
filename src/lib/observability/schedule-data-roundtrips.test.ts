@@ -139,7 +139,7 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     expect(result.required_members).toBe(2);
   });
 
-  it('loadScheduleData makes 11 round trips in the representative path', async () => {
+  it('loadScheduleData makes 10 round trips in the representative path', async () => {
     const store = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
     testClient = createClient('https://placeholder.supabase.co', 'placeholder-anon-key', {
@@ -150,15 +150,14 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     const result = await runWithRoundTripStore(store, () => loadScheduleData('church-1', 0, 2026));
 
     // Promise.all #1: ministries, churches, members (3)
-    // Promise.all #2: services(month/selected), services(month rows) (2)
-    // Promise.all #3: member_roles, member_skills, availability, ministry_rules, instruments (5)
-    // assignments query (1) = 11
-    expect(store.records).toHaveLength(11);
+    // services (all month rows, selected-ministry view derived in memory) (1)
+    // Promise.all #2: member_roles, member_skills, availability, ministry_rules, instruments (5)
+    // assignments query (1) = 10
+    expect(store.records).toHaveLength(10);
     expect(store.records.map((r) => r.path)).toEqual([
       '/rest/v1/ministries',
       '/rest/v1/churches',
       '/rest/v1/members',
-      '/rest/v1/services',
       '/rest/v1/services',
       '/rest/v1/member_roles',
       '/rest/v1/member_skills',
@@ -170,7 +169,7 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     expect(result.services).toHaveLength(1);
   });
 
-  it('schedule + readiness totals 17 round trips (source-audited composition)', async () => {
+  it('schedule + readiness totals 16 round trips (source-audited composition)', async () => {
     const scheduleStore = createRoundTripStore();
     const readinessStore = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
@@ -182,8 +181,8 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     await runWithRoundTripStore(scheduleStore, () => loadScheduleData('church-1', 0, 2026));
     await runWithRoundTripStore(readinessStore, () => loadAvailabilityReadiness('church-1', 0, 2026));
 
-    expect(scheduleStore.records).toHaveLength(11);
+    expect(scheduleStore.records).toHaveLength(10);
     expect(readinessStore.records).toHaveLength(6);
-    expect(scheduleStore.records.length + readinessStore.records.length).toBe(17);
+    expect(scheduleStore.records.length + readinessStore.records.length).toBe(16);
   });
 });
