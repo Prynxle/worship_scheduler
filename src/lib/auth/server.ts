@@ -27,19 +27,24 @@ export async function getAuthContext(request: Request): Promise<AuthContext | nu
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data.user) return null;
 
+  // Single round trip: user row plus its linked member (same church). This
+  // preserves the previous semantics (user must be active; member is the
+  // active row for this user+church) while avoiding a second sequential query.
   const { data: user } = await admin
     .from('users')
-    .select('id, full_name, role, is_active, church_id')
+    .select('id, full_name, role, is_active, church_id, members(id, status, full_name, phone, church_id)')
     .eq('auth_id', data.user.id)
-    .maybeSingle<{ id: string; full_name: string; role: AppRole; is_active: boolean; church_id: string }>();
+    .maybeSingle<{
+      id: string;
+      full_name: string;
+      role: AppRole;
+      is_active: boolean;
+      church_id: string;
+      members: Array<{ id: string; status: 'active' | 'inactive'; full_name: string; phone: string | null; church_id: string }> | null;
+    }>();
   if (!user?.is_active) return null;
 
-  const { data: member } = await admin
-    .from('members')
-    .select('id, status, full_name, phone')
-    .eq('user_id', user.id)
-    .eq('church_id', user.church_id)
-    .maybeSingle<{ id: string; status: 'active' | 'inactive'; full_name: string; phone: string | null }>();
+  const member = (user.members ?? []).find((row) => row.church_id === user.church_id) ?? null;
 
   return {
     authId: data.user.id,

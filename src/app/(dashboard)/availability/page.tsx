@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Check, Clock3, Users } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Availability, AvailabilitySubmission } from '@/lib/types/database';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -36,6 +37,9 @@ export default function AvailabilityPage() {
   const [weekRevisionNote, setWeekRevisionNote] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [reviewingAvailabilityId, setReviewingAvailabilityId] = useState<string | null>(null);
+  const [selectedSubmissionIds, setSelectedSubmissionIds] = useState<Set<string>>(new Set());
+  const [bulkApproving, setBulkApproving] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [error, setError] = useState('');
@@ -100,6 +104,13 @@ export default function AvailabilityPage() {
       const result = await response.json() as ReadinessData;
       if (requestId !== readinessRequest.current) return;
       setReadiness(result);
+      // Drop selections that are no longer reviewable in the refreshed data.
+      setSelectedSubmissionIds((current) => {
+        if (current.size === 0) return current;
+        const reviewableIds = new Set(result.members.filter((m) => m.status === 'submitted' && m.submission_id).map((m) => m.submission_id as string));
+        const next = new Set([...current].filter((id) => reviewableIds.has(id)));
+        return next.size === current.size ? current : next;
+      });
       setReadinessLoadError('');
       if (!ministryId) setMinistryId(result.ministry_id);
     } catch (loadError) { if (requestId === readinessRequest.current) { const message = loadError instanceof Error ? loadError.message : 'Could not load monthly readiness.'; setReadinessLoadError(message); setError(message); } }
@@ -184,11 +195,72 @@ export default function AvailabilityPage() {
     finally { setReviewing(false); }
   }, [selectedMember, loadAvailability, loadReadiness]);
 
+  const reviewableMembers = (readiness?.members ?? []).filter(
+    (person): person is ReadinessMember & { submission_id: string } => canReview && person.status === 'submitted' && typeof person.submission_id === 'string' && person.submission_id.length > 0
+  );
+  const selectedReviewableCount = reviewableMembers.filter((person) => selectedSubmissionIds.has(person.submission_id)).length;
+  const allReviewableSelected = reviewableMembers.length > 0 && selectedReviewableCount === reviewableMembers.length;
+
+  const toggleSubmissionSelection = useCallback((submissionId: string, checked: boolean) => {
+    setSelectedSubmissionIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(submissionId); else next.delete(submissionId);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAllReviewable = useCallback((checked: boolean) => {
+    setSelectedSubmissionIds((current) => {
+      const next = new Set(current);
+      for (const person of reviewableMembers) {
+        if (checked) next.add(person.submission_id); else next.delete(person.submission_id);
+      }
+      return next;
+    });
+  }, [reviewableMembers]);
+
+  const bulkApproveSelected = useCallback(async () => {
+    const targets = reviewableMembers.filter((person) => selectedSubmissionIds.has(person.submission_id));
+    if (!targets.length || bulkApproving) return;
+    setBulkApproving(true);
+    setBulkProgress({ done: 0, total: targets.length });
+    setError('');
+    const failures: string[] = [];
+    try {
+      const headers = await getAuthHeaders();
+      if (!headers) throw new Error('Your session has expired. Please sign in again.');
+      for (let index = 0; index < targets.length; index += 1) {
+        const member = targets[index];
+        const response = await fetch('/api/availability/submission', {
+          method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: member.submission_id, action: 'approved' }),
+        });
+        if (!response.ok) {
+          const payload = await response.json().catch(() => null) as { error?: string } | null;
+          failures.push(`${member.full_name}: ${payload?.error ?? 'Could not review this monthly submission.'}`);
+        } else {
+          setSelectedSubmissionIds((current) => { const next = new Set(current); next.delete(member.submission_id); return next; });
+        }
+        setBulkProgress({ done: index + 1, total: targets.length });
+      }
+      await Promise.all([loadAvailability(), loadReadiness()]);
+      if (failures.length) {
+        setError(`Approved ${targets.length - failures.length} of ${targets.length} selected members. ${failures[0]}${failures.length > 1 ? ` (+${failures.length - 1} more)` : ''}`);
+      }
+    } catch (bulkError) {
+      setError(bulkError instanceof Error ? bulkError.message : 'Could not complete bulk approval.');
+      await Promise.all([loadAvailability(), loadReadiness()]);
+    } finally {
+      setBulkApproving(false);
+      setBulkProgress(null);
+    }
+  }, [reviewableMembers, selectedSubmissionIds, bulkApproving, loadAvailability, loadReadiness]);
+
   const selectedMemberName = members.find((member) => member.id === selectedMember)?.full_name || '';
 
   const monthLabel = new Date(currentYear, currentMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   const handlePreviousMonth = () => {
+    setSelectedSubmissionIds(new Set());
     if (currentMonth === 0) {
       setCurrentMonth(11);
       setCurrentYear(currentYear - 1);
@@ -198,6 +270,7 @@ export default function AvailabilityPage() {
   };
 
   const handleNextMonth = () => {
+    setSelectedSubmissionIds(new Set());
     if (currentMonth === 11) {
       setCurrentMonth(0);
       setCurrentYear(currentYear + 1);
@@ -227,9 +300,25 @@ export default function AvailabilityPage() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Coordinator review · {monthLabel}</p><CardTitle className="mt-1 font-display text-2xl">Monthly readiness</CardTitle>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {readinessLoading ? <Skeleton className="h-4 w-32" /> : readiness ? <p className="text-sm text-muted-foreground">{readiness.approved_count} approved · {readiness.outstanding_count} outstanding</p> : <p className="text-sm text-destructive">Readiness unavailable</p>}
-              <Select value={ministryId} onValueChange={(value) => value && setMinistryId(value)}>
+                        <div className="flex flex-wrap items-center gap-3">
+              {readinessLoading ? <Skeleton className="h-4 w-32" /> : readiness ? <p className="text-sm text-muted-foreground">{readiness.approved_count} approved ? {readiness.outstanding_count} outstanding</p> : <p className="text-sm text-destructive">Readiness unavailable</p>}
+              {canReview && reviewableMembers.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Checkbox
+                      aria-label="Select all awaiting review"
+                      checked={allReviewableSelected}
+                      onCheckedChange={(checked) => toggleSelectAllReviewable(checked === true)}
+                      disabled={bulkApproving || reviewing}
+                    />
+                    <span>Select all awaiting review</span>
+                  </label>
+                  <Button size="sm" onClick={() => void bulkApproveSelected()} disabled={bulkApproving || reviewing || selectedReviewableCount === 0} aria-busy={bulkApproving}>
+                    {bulkApproving && bulkProgress ? `Approving ${bulkProgress.done}/${bulkProgress.total}...` : `Approve selected${selectedReviewableCount ? ` (${selectedReviewableCount})` : ''}`}
+                  </Button>
+                </div>
+              ) : null}
+              <Select value={ministryId} onValueChange={(value) => { if (value) { setSelectedSubmissionIds(new Set()); setMinistryId(value); } }}>
                 <SelectTrigger aria-label="Choose ministry for readiness" className="h-9 w-full min-w-0 sm:w-48">
                   <SelectValue placeholder="Choose ministry">
                     {(value: string) => (readiness?.ministries ?? []).find((ministry) => ministry.id === value)?.name ?? 'Choose ministry'}
@@ -249,8 +338,24 @@ export default function AvailabilityPage() {
         <CardContent className="p-4 sm:p-6">
           {readinessLoading ? <div aria-busy="true" aria-label="Loading monthly readiness" role="status" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div> : !readiness ? <div className="flex items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{readinessLoadError || 'Monthly readiness could not be loaded.'}</p><Button size="sm" variant="outline" onClick={() => void loadReadiness()}>Retry</Button></div> : !readiness.members.length ? <p className="text-sm text-muted-foreground">No active members with roles in this ministry are required for this month.</p> : (
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {readiness.members.map((person) => (
+              {readiness.members.map((person) => {
+                const selectable = canReview && person.status === 'submitted' && typeof person.submission_id === 'string' && person.submission_id.length > 0;
+                const selected = selectable ? selectedSubmissionIds.has(person.submission_id as string) : false;
+                const checkboxDisabled = bulkApproving || reviewing;
+                return (
                 <div key={person.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+                  {canReview ? (
+                    <div className="flex h-9 w-5 shrink-0 items-center justify-center">
+                      {selectable ? (
+                        <Checkbox
+                          aria-label={`Select ${person.full_name}`}
+                          checked={selected}
+                          onCheckedChange={(checked) => toggleSubmissionSelection(person.submission_id as string, checked === true)}
+                          disabled={checkboxDisabled}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${person.status === 'approved' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
                     {person.status === 'approved' ? <Check className="h-4 w-4" /> : person.status === 'submitted' ? <Clock3 className="h-4 w-4" /> : <Users className="h-4 w-4" />}
                   </div>
@@ -260,9 +365,10 @@ export default function AvailabilityPage() {
                       {person.status === 'missing' ? 'Not submitted' : person.status === 'revision_required' ? 'Revision requested' : person.status === 'submitted' ? `Awaiting review${person.unresolved_weeks ? ` · ${person.unresolved_weeks} week${person.unresolved_weeks === 1 ? '' : 's'}` : ''}` : 'Approved'}
                     </span>
                   </button>
-                  {canReview && person.status === 'submitted' && person.submission_id ? <div className="flex shrink-0 gap-1"><Button size="sm" onClick={() => void reviewSubmission(person, 'approved')} disabled={reviewing} aria-busy={reviewing}>Approve</Button><Button size="sm" variant="outline" onClick={() => { setRevisionTarget(person); setRevisionNote(''); }} disabled={reviewing}>Revise</Button></div> : null}
+                  {selectable ? <div className="flex shrink-0 gap-1"><Button size="sm" onClick={() => void reviewSubmission(person, 'approved')} disabled={reviewing || bulkApproving} aria-busy={reviewing && !bulkApproving}>Approve</Button><Button size="sm" variant="outline" onClick={() => { setRevisionTarget(person); setRevisionNote(''); }} disabled={reviewing || bulkApproving}>Revise</Button></div> : null}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>
