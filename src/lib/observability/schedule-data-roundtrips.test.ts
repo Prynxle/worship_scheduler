@@ -1,5 +1,13 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+
+// Vitest does not transform 'use cache', so Next cache calls are inert here.
+// These counts are the cold/no-memoization path through the real loaders.
+vi.mock('next/cache', () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
 import {
   createCountingFetch,
   createRoundTripStore,
@@ -85,7 +93,10 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
   beforeEach(() => {
     STATE.tables = {
       ministries: [{ id: 'min-1', name: 'Worship', is_active: true, priority: 1 }],
-      roles: [{ id: 'role-1' }, { id: 'role-2' }],
+      roles: [
+        { id: 'role-1', name: 'Singer', ministry_id: 'min-1', is_active: true },
+        { id: 'role-2', name: 'Leader', ministry_id: 'min-1', is_active: true },
+      ],
       member_roles: [
         { member_id: 'm-1', role_id: 'role-1', role: { id: 'role-1', name: 'Singer', ministry_id: 'min-1', is_active: true } },
         { member_id: 'm-2', role_id: 'role-2', role: { id: 'role-2', name: 'Leader', ministry_id: 'min-1', is_active: true } },
@@ -115,7 +126,7 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     });
   });
 
-  it('loadAvailabilityReadiness makes 6 round trips in the full participant+submission path', async () => {
+  it('loadAvailabilityReadiness makes 7 unmemoized round trips in the full participant+submission path', async () => {
     const store = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
     testClient = createClient('https://placeholder.supabase.co', 'placeholder-anon-key', {
@@ -125,9 +136,13 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
 
     const result = await runWithRoundTripStore(store, () => loadAvailabilityReadiness('church-1', 0, 2026));
 
-    // 1 ministries, 2 roles, 3 member_roles, 4 members, 5 availability_submissions, 6 availability (pending rows for submitted)
-    expect(store.records).toHaveLength(6);
+    // Vitest does not memoize 'use cache', so the church-owned ministry
+    // verification repeats: 1 active ministries, 2 verification ministries,
+    // 3 roles, 4 member_roles, 5 members, 6 availability_submissions,
+    // 7 availability. In Next the verification reuses the same cached entry.
+    expect(store.records).toHaveLength(7);
     expect(store.records.map((r) => r.path)).toEqual([
+      '/rest/v1/ministries',
       '/rest/v1/ministries',
       '/rest/v1/roles',
       '/rest/v1/member_roles',
@@ -135,11 +150,11 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
       '/rest/v1/availability_submissions',
       '/rest/v1/availability',
     ]);
-    expect(summarizeRoundTrips(store.records).total).toBe(6);
+    expect(summarizeRoundTrips(store.records).total).toBe(7);
     expect(result.required_members).toBe(2);
   });
 
-  it('loadScheduleData makes 10 round trips in the representative path', async () => {
+  it('loadScheduleData makes 12 unmemoized round trips in the representative path', async () => {
     const store = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
     testClient = createClient('https://placeholder.supabase.co', 'placeholder-anon-key', {
@@ -149,16 +164,17 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
 
     const result = await runWithRoundTripStore(store, () => loadScheduleData('church-1', 0, 2026));
 
-    // Promise.all #1: ministries, churches, members (3)
-    // services (all month rows, selected-ministry view derived in memory) (1)
-    // Promise.all #2: member_roles, member_skills, availability, ministry_rules, instruments (5)
-    // assignments query (1) = 10
-    expect(store.records).toHaveLength(10);
+    // Unmemoized Vitest path: config helpers run and each ministry-scoped
+    // helper repeats the active-ministry verification. Next reuses that cache
+    // entry, so the source-audited cold path remains 10 round trips.
+    expect(store.records).toHaveLength(12);
     expect(store.records.map((r) => r.path)).toEqual([
       '/rest/v1/ministries',
       '/rest/v1/churches',
       '/rest/v1/members',
       '/rest/v1/services',
+      '/rest/v1/ministries',
+      '/rest/v1/ministries',
       '/rest/v1/member_roles',
       '/rest/v1/member_skills',
       '/rest/v1/availability',
@@ -169,7 +185,7 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     expect(result.services).toHaveLength(1);
   });
 
-  it('schedule + readiness totals 16 round trips (source-audited composition)', async () => {
+  it('schedule + readiness totals 19 unmemoized round trips (12 + 7)', async () => {
     const scheduleStore = createRoundTripStore();
     const readinessStore = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
@@ -181,8 +197,8 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     await runWithRoundTripStore(scheduleStore, () => loadScheduleData('church-1', 0, 2026));
     await runWithRoundTripStore(readinessStore, () => loadAvailabilityReadiness('church-1', 0, 2026));
 
-    expect(scheduleStore.records).toHaveLength(10);
-    expect(readinessStore.records).toHaveLength(6);
-    expect(scheduleStore.records.length + readinessStore.records.length).toBe(16);
+    expect(scheduleStore.records).toHaveLength(12);
+    expect(readinessStore.records).toHaveLength(7);
+    expect(scheduleStore.records.length + readinessStore.records.length).toBe(19);
   });
 });

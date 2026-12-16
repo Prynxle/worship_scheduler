@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const cache = vi.hoisted(() => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
 const requireStaff = vi.fn();
 const getAdminClient = vi.fn();
 
+vi.mock('next/cache', () => cache);
 vi.mock('@/lib/auth/server', () => ({
   requireStaff: (request: Request) => requireStaff(request),
   getAdminClient: () => getAdminClient(),
