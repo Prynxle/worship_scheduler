@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { requireStaff, getAdminClient } from '@/lib/auth/server';
 import { generateSchedulePDF } from '@/lib/export/pdf';
 import { activeMonthServices } from '@/lib/scheduling/month-workflow';
@@ -102,33 +102,40 @@ export async function POST(request: NextRequest) {
     // church/month/year before inserting, so a repeated generation does not
     // create duplicate PDF records. week_numbers is always null because exports
     // intentionally include every week for the selected month (issue #162).
-    try {
-      await admin
-        .from('church_exports')
-        .delete()
-        .eq('church_id', auth.churchId)
-        .eq('month', month)
-        .eq('year', year)
-        .eq('format', 'pdf')
-        .is('week_numbers', null);
-    } catch (dedupError) {
-      console.error('Failed to deduplicate schedule export:', dedupError);
-    }
-    try {
-      await admin.from('church_exports').insert({
-        church_id: auth.churchId,
-        created_by: auth.userId,
-        month,
-        year,
-        week_numbers: null,
-        format: 'pdf',
-        filename,
-        file_size: fileBuffer.byteLength,
-        file_data_base64: fileBuffer.toString('base64'),
-      });
-    } catch (recordError) {
-      console.error('Failed to record schedule export:', recordError);
-    }
+    //
+    // Bookkeeping is deferred with after() so the PDF response is not blocked by
+    // non-critical record maintenance. This is best-effort (not durable): if the
+    // runtime ends before the callback completes, the export record may be
+    // missing. The download contract and payload are unchanged.
+    after(async () => {
+      try {
+        await admin
+          .from('church_exports')
+          .delete()
+          .eq('church_id', auth.churchId)
+          .eq('month', month)
+          .eq('year', year)
+          .eq('format', 'pdf')
+          .is('week_numbers', null);
+      } catch (dedupError) {
+        console.error('Failed to deduplicate schedule export:', dedupError);
+      }
+      try {
+        await admin.from('church_exports').insert({
+          church_id: auth.churchId,
+          created_by: auth.userId,
+          month,
+          year,
+          week_numbers: null,
+          format: 'pdf',
+          filename,
+          file_size: fileBuffer.byteLength,
+          file_data_base64: fileBuffer.toString('base64'),
+        });
+      } catch (recordError) {
+        console.error('Failed to record schedule export:', recordError);
+      }
+    });
 
     return new NextResponse(fileBuffer, {
       headers: {

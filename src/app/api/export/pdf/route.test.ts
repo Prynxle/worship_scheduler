@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { POST } from './route';
 import type { Service } from '@/lib/types/database';
 
 /**
@@ -10,7 +9,26 @@ import type { Service } from '@/lib/types/database';
  * stored bytes are base64 TEXT (the route encodes them explicitly; PostgREST
  * does not decode JSON base64 into bytea). Recording is non-fatal: if the
  * insert fails the direct download must still succeed.
+ *
+ * Export bookkeeping (dedup delete + insert) is deferred with next/server
+ * `after()`. Tests mock `after` to capture callbacks and run them explicitly so
+ * bookkeeping assertions remain deterministic without a real Next request scope.
  */
+
+const scheduledAfter: Array<() => void | Promise<void>> = [];
+const afterMock = vi.fn((callback: () => void | Promise<void>) => {
+  scheduledAfter.push(callback);
+});
+
+vi.mock('next/server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/server')>();
+  return {
+    ...actual,
+    after: (callback: () => void | Promise<void>) => afterMock(callback),
+  };
+});
+
+import { POST } from './route';
 
 const requireStaff = vi.fn();
 const getAdminClient = vi.fn();
@@ -38,6 +56,13 @@ vi.mock('@/lib/export/pdf', () => ({
 }));
 
 const auth = { userId: 'user-1', churchId: 'church-1' } as never;
+
+async function flushAfterCallbacks() {
+  const callbacks = scheduledAfter.splice(0, scheduledAfter.length);
+  for (const callback of callbacks) {
+    await callback();
+  }
+}
 
 const insert = vi.fn();
 const maybeSingle = vi.fn();
@@ -88,12 +113,19 @@ function callPost(body: unknown = { month: 9, year: 2026 }) {
   return POST(postRequest(body));
 }
 
+async function callPostAndFlush(body: unknown = { month: 9, year: 2026 }) {
+  const response = await POST(postRequest(body));
+  await flushAfterCallbacks();
+  return response;
+}
+
 function lastInsertCall() {
   return insert.mock.calls[0][0] as Record<string, unknown>;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  scheduledAfter.length = 0;
   requireStaff.mockResolvedValue(auth);
   loadScheduleData.mockResolvedValue({
     services: [storedService()],
@@ -127,11 +159,12 @@ describe('POST /api/export/pdf', () => {
       assignments: [],
       members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
     });
-    const response = await callPost();
+    const response = await callPostAndFlush();
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/pdf');
     expect(generateSchedulePDF.mock.calls[0][0].services).toHaveLength(1);
     expect(generateSchedulePDF.mock.calls[0][0].services[0]).toMatchObject({ id: 'draft-1', status: 'draft' });
+    expect(afterMock).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalled();
   });
 
@@ -145,7 +178,7 @@ describe('POST /api/export/pdf', () => {
       assignments: [],
       members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
     });
-    const response = await callPost({ month: 0, year: 2027 });
+    const response = await callPostAndFlush({ month: 0, year: 2027 });
     expect(response.status).toBe(200);
     expect(generateSchedulePDF).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -172,7 +205,7 @@ describe('POST /api/export/pdf', () => {
       assignments: [],
       members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
     });
-    const response = await callPost({ month: 0, year: 2027 });
+    const response = await callPostAndFlush({ month: 0, year: 2027 });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/pdf');
     expect((await response.arrayBuffer()).byteLength).toBe(6);
@@ -190,7 +223,7 @@ describe('POST /api/export/pdf', () => {
       assignments: [],
       members: [], roles: [], instruments: [], rules: [], config: {}, monthlyAssignments: [],
     });
-    const response = await callPost();
+    const response = await callPostAndFlush();
     expect(response.status).toBe(200);
     expect(generateSchedulePDF.mock.calls[0][0].services).toEqual([
       expect.objectContaining({ id: 'amendment', status: 'draft' }),
@@ -203,6 +236,9 @@ describe('POST /api/export/pdf', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/pdf');
     expect((await response.arrayBuffer()).byteLength).toBe(6);
+    expect(afterMock).toHaveBeenCalledTimes(1);
+
+    await flushAfterCallbacks();
 
     const record = lastInsertCall();
     expect(record).toMatchObject({
@@ -239,7 +275,7 @@ describe('POST /api/export/pdf', () => {
       config: {},
       monthlyAssignments: [],
     });
-    const response = await callPost({ month: 9, year: 2026, week_numbers: [3] });
+    const response = await callPostAndFlush({ month: 9, year: 2026, week_numbers: [3] });
     expect(response.status).toBe(200);
     expect(generateSchedulePDF).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -269,7 +305,7 @@ describe('POST /api/export/pdf', () => {
       config: {},
       monthlyAssignments: [],
     });
-    const response = await callPost({ month: 9, year: 2026, schedule_id: 'w3' });
+    const response = await callPostAndFlush({ month: 9, year: 2026, schedule_id: 'w3' });
     expect(response.status).toBe(200);
     expect(generateSchedulePDF.mock.calls[0][0].services).toHaveLength(2);
     expect(lastInsertCall().week_numbers).toBeNull();
@@ -280,12 +316,17 @@ describe('POST /api/export/pdf', () => {
     const response = await callPost();
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/pdf');
+    expect(afterMock).toHaveBeenCalledTimes(1);
+
+    await expect(flushAfterCallbacks()).resolves.toBeUndefined();
+    expect(insert).toHaveBeenCalled();
   });
 });
 
 describe('POST /api/export/pdf fetch hardening', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    scheduledAfter.length = 0;
     requireStaff.mockResolvedValue(auth);
     loadScheduleData.mockResolvedValue({
       services: [storedService()],
