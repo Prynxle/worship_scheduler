@@ -253,3 +253,34 @@ Harness safety defaults: localhost-only base URL; `BASELINE_ALLOW_REMOTE=1` requ
 - Record per-endpoint round-trip counts at runtime by wiring the Phase 0 counter only in a local measurement harness (never in production route/runtime code).
 - Re-run with an isolated pg_stat_statements snapshot/reset window (operator action) before/after representative flows to attribute SQL cost to endpoints.
 - Add member-role measurement path for `GET /api/song-lineups` only with an explicitly provided member token (do not provision or mutate roles).
+
+## 13. Phase 2 configuration cache (implemented, not production-measured)
+
+Status: Phase 2 config cache implemented on branch `perf/issue-121-phase2-config-cache`. This section is a static source-audit note. No new live latency run was performed for Phase 2, and no production latency or hit-rate claim is made here.
+
+### Cache model and profile
+
+- `next.config.ts` enables top-level `cacheComponents: true`; the existing `/api/:path*` `private, no-store` response headers are unchanged.
+- Cached helpers live only in `src/lib/cache/config-cache.ts` and use Next 16 `'use cache'`, `cacheLife('minutes')`, and `cacheTag(...)` inside the cached function bodies. Route handlers call the helpers after `requireStaff` and never call cache APIs themselves.
+- `minutes` was chosen from the installed Next 16.2.12 cache types: 5-minute stale window, 60-second server revalidation, 1-hour hard expiry. This bounds config staleness to a short, documented interval because no in-app mutation route currently writes these config tables.
+- Every key/tag seed includes the authenticated `auth.churchId`; ministry-scoped helpers also include a church-owned `ministryId` and verify that ministry belongs to that church before reading leaf tables. No client-provided tenant id enters a cache key.
+- Only these config tables are cached: `ministries`, `churches.settings`, `roles`, `instruments`, `ministry_rules`. Members, member roles/skills, availability, submissions, services, assignments, monthly ledger, drafts, validation results, and notifications remain live per request.
+- Invalidation is exported as `invalidateChurchConfigCache(churchId, ministryId?)`, using `revalidateTag(tag, 'max')`. There is no in-app config mutation path today, so no fake mutation hook was added and `updateTag` (Server-Action-only) is not used.
+
+### Static round-trip evidence (domain reads only, auth excluded)
+
+| Flow | Before Phase 2 | Phase 2 cold path | Phase 2 warm cache hit | Evidence |
+|---|---:|---:|---:|---|
+| `loadScheduleData()` representative path | 10 (after Phase 1) | 10 | 6 | Source audit; warm hits remove four config reads. The unmemoized Vitest path is 12 because it repeats active-ministry verification that Next reuses from the same cache entry. |
+| `loadAvailabilityReadiness()` full path | 6 | 6 | 4 | Source audit; active ministries and active role ids are cached. The unmemoized Vitest path is 7 for the same reason. |
+| `loadScheduleData()` + readiness | 16 | 16 | 10 | Composition of the two source-audited loaders; unmemoized Vitest total is 19. |
+| `GET /api/ministries` config reads | 5 | 5 | 0 | Source audit of `getCachedChurchConfiguration`. |
+| `GET /api/members/options` config reads | 3 | 3 | 0 | Source audit of `getCachedMinistryOptions`. |
+
+Warm columns are static source-audited consequences of a Next cache hit, not observed latency measurements. Auth (`getAuthContext`) still costs three round trips per authenticated API request and was not cached.
+
+### Measurement limits and diagnostics
+
+- `getConfigCacheDiagnostics()` exposes process-local attempt/load/invalidation counters; `hits = attempts - loads`. It records no tenant identifiers, contains no HTTP surface, and is not a production metric endpoint.
+- Vitest does not transform `'use cache'`, so cache API calls are inert in unit tests. The round-trip tests deliberately measure the unmemoized path (12 for schedule data, 7 for readiness, 19 combined) and continue asserting that all mutable-data queries happen per call. These numbers are higher than the Next cold path because the mocked runtime re-runs the same active-ministry verification, which Next serves from the shared cache entry.
+- Warm hit/miss verification requires a running Next server with `cacheComponents: true` and an observation window around config table requests; that was not run in this phase. Do not interpret the warm column as a measured production improvement.
