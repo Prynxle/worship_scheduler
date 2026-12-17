@@ -82,7 +82,7 @@ export async function loadScheduleData(churchId: string, month: number, year: nu
   const allServiceIds = monthServiceRows.map((row) => text(row.id)).filter((id): id is string => Boolean(id));
   const activeServiceIds = monthServiceRows.filter((row) => text(row.status) !== 'archived').map((row) => text(row.id)).filter((id): id is string => Boolean(id));
   const { data: assignmentRows, error: assignmentsError } = allServiceIds.length
-    ? await admin.from('schedule_assignments').select('id, service_id, member_id, role_id, instrument_id, is_leader, is_devotion, status, notes, created_at, updated_at, member:members(id, full_name, status, avatar_url), role:roles(id, name), instrument:instruments(id, name)').in('service_id', allServiceIds)
+    ? await admin.from('schedule_assignments').select('id, service_id, member_id, role_id, instrument_id, is_leader, is_devotion, status, created_at, updated_at, member:members(id, full_name, status, avatar_url), role:roles(id, name), instrument:instruments(id, name)').in('service_id', allServiceIds)
     : { data: [], error: null };
   if (assignmentsError) throw new Error('Could not load schedule assignments.');
   const services = serviceRows as unknown as Service[];

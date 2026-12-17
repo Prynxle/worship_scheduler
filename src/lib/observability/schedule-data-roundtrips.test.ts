@@ -17,6 +17,50 @@ import {
 
 type Row = Record<string, unknown>;
 
+// The live and repository `schedule_assignments` schema. `notes` is deliberately
+// absent: a stale projection for it is what produced the 42703 -> generic 500.
+const SCHEDULE_ASSIGNMENT_COLUMNS = new Set([
+  'id', 'service_id', 'member_id', 'role_id', 'instrument_id',
+  'is_leader', 'is_devotion', 'status', 'assigned_by', 'created_at', 'updated_at',
+]);
+
+const OBSERVED_SELECTS: Array<{ table: string; select: string }> = [];
+
+/** Split a PostgREST select on top-level commas only; embedded relations keep their commas. */
+function topLevelSelectTokens(select: string): string[] {
+  const tokens: string[] = [];
+  let current = '';
+  let depth = 0;
+  for (const char of select) {
+    if (char === '(') depth += 1;
+    if (char === ')') depth = Math.max(0, depth - 1);
+    if (char === ',' && depth === 0) {
+      if (current.trim()) tokens.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim()) tokens.push(current.trim());
+  return tokens;
+}
+
+function invalidScheduleAssignmentColumn(select: string): string | undefined {
+  return topLevelSelectTokens(select).find((token) => {
+    // `member:members(...)`, `role:roles(...)`, `instrument:instruments(...)`
+    // are embedded relation tokens, not top-level columns.
+    if (token.includes('(')) return false;
+    return !SCHEDULE_ASSIGNMENT_COLUMNS.has(token);
+  });
+}
+
+function schemaColumnError(column: string) {
+  return json(
+    { code: '42703', message: `column schedule_assignments.${column} does not exist`, details: null, hint: null },
+    400,
+  );
+}
+
 // In-memory table data used by the mock PostgREST/Auth fetch.
 const STATE: { tables: Record<string, Row[]> } = { tables: {} };
 
@@ -56,6 +100,12 @@ function makeMockFetch(): typeof fetch {
     const tableMatch = path.match(/\/rest\/v1\/([^/]+)/);
     if (tableMatch) {
       const table = tableMatch[1];
+      const select = url.searchParams.get('select');
+      if (table === 'schedule_assignments' && select) {
+        OBSERVED_SELECTS.push({ table, select });
+        const invalidColumn = invalidScheduleAssignmentColumn(select);
+        if (invalidColumn) return schemaColumnError(invalidColumn);
+      }
       const rows = [...tableRows(table)];
       const accept = request.headers.get('accept') ?? '';
       // maybeSingle uses Accept: application/vnd.pgrst.object+json
@@ -91,6 +141,7 @@ import { loadScheduleData } from '@/lib/scheduling/schedule-data';
 
 describe('schedule data round-trip counts (real loaders + counting fetch)', () => {
   beforeEach(() => {
+    OBSERVED_SELECTS.length = 0;
     STATE.tables = {
       ministries: [{ id: 'min-1', name: 'Worship', is_active: true, priority: 1 }],
       roles: [
@@ -182,7 +233,62 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
       '/rest/v1/instruments',
       '/rest/v1/schedule_assignments',
     ]);
+
+    // The guard inspects the real PostgREST select, not a source-code string:
+    // embedded relations keep their commas and must not be read as columns.
+    const assignmentSelects = OBSERVED_SELECTS.filter((observed) => observed.table === 'schedule_assignments');
+    expect(assignmentSelects).toHaveLength(1);
+    expect(topLevelSelectTokens(assignmentSelects[0].select).filter((token) => !token.includes('('))).toEqual([
+      'id', 'service_id', 'member_id', 'role_id', 'instrument_id',
+      'is_leader', 'is_devotion', 'status', 'created_at', 'updated_at',
+    ]);
+    expect(assignmentSelects[0].select).not.toContain('notes');
+    expect(assignmentSelects[0].select).toContain('member:members(');
+    expect(assignmentSelects[0].select).toContain('role:roles(');
+    expect(assignmentSelects[0].select).toContain('instrument:instruments(');
     expect(result.services).toHaveLength(1);
+    expect(result.assignments).toEqual([]);
+  });
+
+  it('rejects the pre-fix schedule_assignments.notes projection with a 42703-style 400', async () => {
+    // The exact top-level projection that shipped before the fix. If the
+    // loader regresses to it, this guard reproduces the live PostgREST failure
+    // that surfaced as the schedule tab's generic 500.
+    const oldSelect = [
+      'id', 'service_id', 'member_id', 'role_id', 'instrument_id', 'is_leader', 'is_devotion', 'status', 'notes',
+      'created_at', 'updated_at',
+      'member:members(id, full_name, status, avatar_url)',
+      'role:roles(id, name)',
+      'instrument:instruments(id, name)',
+    ].join(', ');
+    const url = new URL('https://placeholder.supabase.co/rest/v1/schedule_assignments');
+    url.searchParams.set('select', oldSelect);
+
+    expect(invalidScheduleAssignmentColumn(oldSelect)).toBe('notes');
+    const response = await makeMockFetch()(url);
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: '42703',
+      message: 'column schedule_assignments.notes does not exist',
+    });
+  });
+
+  it('accepts embedded relation tokens while validating only top-level schedule_assignments columns', async () => {
+    const select = [
+      'id', 'service_id', 'member_id', 'role_id', 'instrument_id',
+      'is_leader', 'is_devotion', 'status', 'created_at', 'updated_at',
+      'member:members(id, full_name, status, avatar_url)',
+      'role:roles(id, name)',
+      'instrument:instruments(id, name)',
+    ].join(', ');
+    const url = new URL('https://placeholder.supabase.co/rest/v1/schedule_assignments');
+    url.searchParams.set('select', select);
+
+    expect(invalidScheduleAssignmentColumn(select)).toBeUndefined();
+    const response = await makeMockFetch()(url);
+
+    expect(response.status).toBe(200);
   });
 
   it('schedule + readiness totals 19 unmemoized round trips (12 + 7)', async () => {
