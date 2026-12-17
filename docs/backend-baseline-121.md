@@ -1,4 +1,4 @@
-﻿# Backend Performance Baseline (Issue #121, Phase 0)
+# Backend Performance Baseline (Issue #121, Phase 0)
 
 Status: COMPLETE (Phase 0 baseline captured) - static/query-shape baseline and live endpoint latency sampling are in place. 13 allowlisted GET endpoints were measured against a local production server (280 measured request samples, cap 500, warm-up 2/endpoint). `/api/availability/submission` is NOT MEASURED because it requires a tenant `member_id` parameter not embedded by the harness. No production code, schema, auth, or scheduling behavior was changed.
 
@@ -284,3 +284,58 @@ Warm columns are static source-audited consequences of a Next cache hit, not obs
 - `getConfigCacheDiagnostics()` exposes process-local attempt/load/invalidation counters; `hits = attempts - loads`. It records no tenant identifiers, contains no HTTP surface, and is not a production metric endpoint.
 - Vitest does not transform `'use cache'`, so cache API calls are inert in unit tests. The round-trip tests deliberately measure the unmemoized path (12 for schedule data, 7 for readiness, 19 combined) and continue asserting that all mutable-data queries happen per call. These numbers are higher than the Next cold path because the mocked runtime re-runs the same active-ministry verification, which Next serves from the shared cache entry.
 - Warm hit/miss verification requires a running Next server with `cacheComponents: true` and an observation window around config table requests; that was not run in this phase. Do not interpret the warm column as a measured production improvement.
+
+## 14. Phase 3 non-blocking work (implemented, static/source-audited)
+
+Status: Phase 3 implemented on branch `perf/issue-121-phase3-nonblocking` (2026-12-17). Static source-audit only. No live latency run was performed for Phase 3 and no production latency improvement is claimed.
+
+### Evaluation (candidates)
+
+| Candidate | Classification | Decision | Reason / evidence |
+|---|---|---|---|
+| `POST /api/export/pdf` export-record dedup/delete + insert (`church_exports`) | Non-critical bookkeeping after successful PDF response | **Implemented with `after()`** | `src/app/api/export/pdf/route.ts` keeps auth, validation, data load, logo fetch, PDF generation, and response creation synchronous. Only the existing non-fatal dedup+insert try/catch blocks run inside one `after(async () => { ... })` scheduled before `return response`. Same tenant-scoped filters/payload/log messages; download still succeeds when bookkeeping fails. `after()` is best-effort (not durable). |
+| PDF generation / response bytes (`generateSchedulePDF`, `NextResponse`) | Required request work | **Rejected (keep synchronous)** | Client contract depends on synchronous `200` PDF bytes / existing 4xx-5xx errors. Moving generation would change API contract/latency semantics and risk missing exports. |
+| `POST /api/announcements` recipient resolution + `notifications` insert | Required request work | **Rejected (keep synchronous)** | Response depends on publish success; insert is required write, not post-response bookkeeping. No non-durable deferral. |
+| `POST /api/export` (stub) | Mock endpoint | **Rejected (no change)** | Stub/mock only; not a real background-work candidate. |
+| Bulk notification fan-out / durable queue / job status API | Future product/API contract | **Deferred (no contract)** | No durable queue, worker, Redis, job table, or status endpoint exists/approved. No queue/job API contract added. |
+| Schedule generation, replacement, validation, publication, availability submission/review/reset | Critical transactional/domain state | **Rejected (keep transactional)** | Existing SQL RPCs/route validation boundaries remain authoritative; no schedule route, validator, RPC, or schema change. |
+
+### Constraints preserved
+
+- Runtime model remains Node.js + Vercel/Next.js only. No Celery, Python worker, Redis, or external queue introduced.
+- `after()` is used only for non-critical, non-durable PDF export bookkeeping. It is not used for auth, validation, PDF generation, required DB writes, transactions, schedule/availability state transitions, or publication decisions.
+- `POST /api/export/pdf` response contract unchanged: `403` for non-staff (`requireStaff` first), `400` for invalid month/year, `200` PDF bytes on success, `500` on generation failure.
+- Tenant isolation unchanged: dedup/delete and insert remain scoped to `auth.churchId`; no client-provided tenant id added.
+- No schedule/assignment/validation/publication/availability route behavior changed.
+
+### Phase 3 verification evidence (static)
+
+- Code: `src/app/api/export/pdf/route.ts` imports `after` from `next/server` and defers only dedup+insert bookkeeping.
+- Tests: `src/app/api/export/pdf/route.test.ts` mocks `after` via `vi.importActual` (preserving real `next/server` exports), captures callbacks, proves `after()` is scheduled on success, proves tenant-scoped dedup+insert bookkeeping runs, and proves download still succeeds when insert fails inside the deferred callback.
+- No changes to `src/lib/scheduling/*`, SQL migrations/RPCs, schedule routes, announcements route, or config cache.
+
+## 15. Phase 0-3 recheck / closeout evidence (issue #121)
+
+This recheck is source-audited against repository code/docs/tests and merged PR records available locally. It does not claim production latency improvement.
+
+| Phase / DoD item | Evidence | Status |
+|---|---|---|
+| Phase 0 - baseline inventory exists | `docs/backend-baseline-121.md` sections 5-10 (endpoint inventory, measured latency for 13 allowlisted GET endpoints, round-trip audit, SQL evidence, bottlenecks). | Done (static + local measured baseline) |
+| Phase 0 - harness/tests for round trips | `scripts/backend-baseline.mjs`; `src/lib/observability/roundtrip-counter.ts`; `src/lib/observability/roundtrip-counter.test.ts`; `src/lib/observability/schedule-data-roundtrips.test.ts`; `src/lib/observability/boundaries.test.ts`. | Done |
+| Phase 1 - query efficiency / no duplicate schedule-data loads | Merged PR #196 (`feat/issue-121-phase1-query-efficiency`, merged 2026-05-15T12:59:19Z into `staging`); commit `53163c4` present locally; `docs/backend-baseline-121.md` Phase 1 prerequisites/context and schedule-data loader tests remain in tree. | Done (merged) |
+| Phase 2 - tenant-scoped config cache | Merged PR #198 (`perf/issue-121-phase2-config-cache`, merged 2026-05-15T14:25:19Z into `staging`); `src/lib/cache/config-cache.ts`; `src/lib/cache/config-cache.test.ts`; `next.config.ts` `cacheComponents: true`; section 13 documents cold/warm source-audited round-trip impact. | Done (merged; warm numbers static) |
+| Phase 2 - no stale tenant leakage | Cache keys/tags seeded by `auth.churchId` and church-owned ministry verification in `src/lib/cache/config-cache.ts`; route handlers pass server auth context; tests cover tenant-scoped keys/tags. | Done (code/test evidence) |
+| Phase 3 - `after()` only for non-critical work | `src/app/api/export/pdf/route.ts` defers only export-record dedup+insert; PDF generation/response remain synchronous. | Done |
+| Phase 3 - no queue/Celery/Redis/job API | No new deps/files/endpoints; announcements/schedule/availability unchanged; no status API added. | Done |
+| Phase 3 - no required workflow moved out of request | Auth/validation/generation/response + all schedule/validation/publication/availability transactional paths remain synchronous. | Done |
+| Safety - no scheduling rule / validator / RPC contract change | No files changed under `src/lib/scheduling/*` or `supabase/migrations/*` in Phase 3; no schedule route changes. | Done |
+| Safety - tenant isolation preserved | `requireStaff` first; all touched reads/writes scoped by `auth.churchId`; no client tenant id in deferred work. | Done |
+
+### Remaining gaps / follow-ups (not Phase 3 blockers)
+
+- Production/Vercel latency, hit-rate, and Supabase request-log evidence remains NOT MEASURED (localhost/static only). This does not block closing the implementation phases but means no production SLO claim.
+- `GET /api/availability/submission` latency and some member-role/download-id paths remain intentionally unmeasured per Phase 0 safety constraints.
+- Config cache warm-hit confirmation needs a running Next server observation window; Vitest reports unmemoized path counts by design.
+- `after()` bookkeeping is best-effort/non-durable by platform design; if durable export-record guarantees become required, that needs an explicit product/API contract and a separate approved design (out of scope).
+
+Closeout recommendation: Phase 3 code/docs/tests are complete for the approved scope. Use `Refs #121` on the PR and close #121 after merge/review confirmation by Software Engineer Zedrick.
