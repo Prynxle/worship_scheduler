@@ -1,4 +1,5 @@
 import { getAdminClient } from '@/lib/auth/server';
+import { getCachedActiveMinistries, getCachedActiveRoleIds } from '@/lib/cache/config-cache';
 import { AvailabilitySubmission, Member } from '@/lib/types/database';
 
 export type AvailabilityReadinessMember = Pick<Member, 'id' | 'full_name'> & {
@@ -58,15 +59,13 @@ export async function loadAvailabilityReadiness(
   requestedMinistryId?: string,
 ): Promise<AvailabilityReadiness> {
   const admin = getAdminClient();
-  const { data: ministries, error: ministriesError } = await admin.from('ministries')
-    .select('id, name').eq('church_id', churchId).eq('is_active', true).order('priority', { ascending: true });
-  if (ministriesError) throw new Error('Could not load active ministries.');
-  const ministry = requestedMinistryId ? (ministries ?? []).find((item) => item.id === requestedMinistryId) : ministries?.[0];
+  const ministries = await getCachedActiveMinistries(churchId);
+  const ministry = requestedMinistryId ? ministries.find((item) => item.id === requestedMinistryId) : ministries[0];
   if (!ministry) throw new Error('No active ministry was found for this church.');
 
-  const { data: roles, error: rolesError } = await admin.from('roles').select('id').eq('ministry_id', ministry.id).eq('is_active', true);
-  if (rolesError) throw new Error('Could not load ministry roles.');
-  const roleIds = (roles ?? []).map((role) => role.id);
+  // The ministry id is taken from the church-scoped active list above, never
+  // directly from the caller. The cached role-id helper re-verifies ownership.
+  const roleIds = await getCachedActiveRoleIds(churchId, ministry.id);
   let participants: Array<Pick<Member, 'id' | 'full_name'>> = [];
   if (roleIds.length) {
     const { data: memberRoles, error: memberRolesError } = await admin.from('member_roles').select('member_id').in('role_id', roleIds);

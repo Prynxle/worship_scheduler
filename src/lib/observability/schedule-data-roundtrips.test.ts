@@ -1,5 +1,13 @@
 ﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
+
+// Vitest does not transform 'use cache', so Next cache calls are inert here.
+// These counts are the cold/no-memoization path through the real loaders.
+vi.mock('next/cache', () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
 import {
   createCountingFetch,
   createRoundTripStore,
@@ -8,6 +16,50 @@ import {
 } from './roundtrip-counter';
 
 type Row = Record<string, unknown>;
+
+// The live and repository `schedule_assignments` schema. `notes` is deliberately
+// absent: a stale projection for it is what produced the 42703 -> generic 500.
+const SCHEDULE_ASSIGNMENT_COLUMNS = new Set([
+  'id', 'service_id', 'member_id', 'role_id', 'instrument_id',
+  'is_leader', 'is_devotion', 'status', 'assigned_by', 'created_at', 'updated_at',
+]);
+
+const OBSERVED_SELECTS: Array<{ table: string; select: string }> = [];
+
+/** Split a PostgREST select on top-level commas only; embedded relations keep their commas. */
+function topLevelSelectTokens(select: string): string[] {
+  const tokens: string[] = [];
+  let current = '';
+  let depth = 0;
+  for (const char of select) {
+    if (char === '(') depth += 1;
+    if (char === ')') depth = Math.max(0, depth - 1);
+    if (char === ',' && depth === 0) {
+      if (current.trim()) tokens.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim()) tokens.push(current.trim());
+  return tokens;
+}
+
+function invalidScheduleAssignmentColumn(select: string): string | undefined {
+  return topLevelSelectTokens(select).find((token) => {
+    // `member:members(...)`, `role:roles(...)`, `instrument:instruments(...)`
+    // are embedded relation tokens, not top-level columns.
+    if (token.includes('(')) return false;
+    return !SCHEDULE_ASSIGNMENT_COLUMNS.has(token);
+  });
+}
+
+function schemaColumnError(column: string) {
+  return json(
+    { code: '42703', message: `column schedule_assignments.${column} does not exist`, details: null, hint: null },
+    400,
+  );
+}
 
 // In-memory table data used by the mock PostgREST/Auth fetch.
 const STATE: { tables: Record<string, Row[]> } = { tables: {} };
@@ -48,6 +100,12 @@ function makeMockFetch(): typeof fetch {
     const tableMatch = path.match(/\/rest\/v1\/([^/]+)/);
     if (tableMatch) {
       const table = tableMatch[1];
+      const select = url.searchParams.get('select');
+      if (table === 'schedule_assignments' && select) {
+        OBSERVED_SELECTS.push({ table, select });
+        const invalidColumn = invalidScheduleAssignmentColumn(select);
+        if (invalidColumn) return schemaColumnError(invalidColumn);
+      }
       const rows = [...tableRows(table)];
       const accept = request.headers.get('accept') ?? '';
       // maybeSingle uses Accept: application/vnd.pgrst.object+json
@@ -83,9 +141,13 @@ import { loadScheduleData } from '@/lib/scheduling/schedule-data';
 
 describe('schedule data round-trip counts (real loaders + counting fetch)', () => {
   beforeEach(() => {
+    OBSERVED_SELECTS.length = 0;
     STATE.tables = {
       ministries: [{ id: 'min-1', name: 'Worship', is_active: true, priority: 1 }],
-      roles: [{ id: 'role-1' }, { id: 'role-2' }],
+      roles: [
+        { id: 'role-1', name: 'Singer', ministry_id: 'min-1', is_active: true },
+        { id: 'role-2', name: 'Leader', ministry_id: 'min-1', is_active: true },
+      ],
       member_roles: [
         { member_id: 'm-1', role_id: 'role-1', role: { id: 'role-1', name: 'Singer', ministry_id: 'min-1', is_active: true } },
         { member_id: 'm-2', role_id: 'role-2', role: { id: 'role-2', name: 'Leader', ministry_id: 'min-1', is_active: true } },
@@ -115,7 +177,7 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     });
   });
 
-  it('loadAvailabilityReadiness makes 6 round trips in the full participant+submission path', async () => {
+  it('loadAvailabilityReadiness makes 7 unmemoized round trips in the full participant+submission path', async () => {
     const store = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
     testClient = createClient('https://placeholder.supabase.co', 'placeholder-anon-key', {
@@ -125,9 +187,13 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
 
     const result = await runWithRoundTripStore(store, () => loadAvailabilityReadiness('church-1', 0, 2026));
 
-    // 1 ministries, 2 roles, 3 member_roles, 4 members, 5 availability_submissions, 6 availability (pending rows for submitted)
-    expect(store.records).toHaveLength(6);
+    // Vitest does not memoize 'use cache', so the church-owned ministry
+    // verification repeats: 1 active ministries, 2 verification ministries,
+    // 3 roles, 4 member_roles, 5 members, 6 availability_submissions,
+    // 7 availability. In Next the verification reuses the same cached entry.
+    expect(store.records).toHaveLength(7);
     expect(store.records.map((r) => r.path)).toEqual([
+      '/rest/v1/ministries',
       '/rest/v1/ministries',
       '/rest/v1/roles',
       '/rest/v1/member_roles',
@@ -135,11 +201,11 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
       '/rest/v1/availability_submissions',
       '/rest/v1/availability',
     ]);
-    expect(summarizeRoundTrips(store.records).total).toBe(6);
+    expect(summarizeRoundTrips(store.records).total).toBe(7);
     expect(result.required_members).toBe(2);
   });
 
-  it('loadScheduleData makes 10 round trips in the representative path', async () => {
+  it('loadScheduleData makes 12 unmemoized round trips in the representative path', async () => {
     const store = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
     testClient = createClient('https://placeholder.supabase.co', 'placeholder-anon-key', {
@@ -149,16 +215,17 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
 
     const result = await runWithRoundTripStore(store, () => loadScheduleData('church-1', 0, 2026));
 
-    // Promise.all #1: ministries, churches, members (3)
-    // services (all month rows, selected-ministry view derived in memory) (1)
-    // Promise.all #2: member_roles, member_skills, availability, ministry_rules, instruments (5)
-    // assignments query (1) = 10
-    expect(store.records).toHaveLength(10);
+    // Unmemoized Vitest path: config helpers run and each ministry-scoped
+    // helper repeats the active-ministry verification. Next reuses that cache
+    // entry, so the source-audited cold path remains 10 round trips.
+    expect(store.records).toHaveLength(12);
     expect(store.records.map((r) => r.path)).toEqual([
       '/rest/v1/ministries',
       '/rest/v1/churches',
       '/rest/v1/members',
       '/rest/v1/services',
+      '/rest/v1/ministries',
+      '/rest/v1/ministries',
       '/rest/v1/member_roles',
       '/rest/v1/member_skills',
       '/rest/v1/availability',
@@ -166,10 +233,65 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
       '/rest/v1/instruments',
       '/rest/v1/schedule_assignments',
     ]);
+
+    // The guard inspects the real PostgREST select, not a source-code string:
+    // embedded relations keep their commas and must not be read as columns.
+    const assignmentSelects = OBSERVED_SELECTS.filter((observed) => observed.table === 'schedule_assignments');
+    expect(assignmentSelects).toHaveLength(1);
+    expect(topLevelSelectTokens(assignmentSelects[0].select).filter((token) => !token.includes('('))).toEqual([
+      'id', 'service_id', 'member_id', 'role_id', 'instrument_id',
+      'is_leader', 'is_devotion', 'status', 'created_at', 'updated_at',
+    ]);
+    expect(assignmentSelects[0].select).not.toContain('notes');
+    expect(assignmentSelects[0].select).toContain('member:members(');
+    expect(assignmentSelects[0].select).toContain('role:roles(');
+    expect(assignmentSelects[0].select).toContain('instrument:instruments(');
     expect(result.services).toHaveLength(1);
+    expect(result.assignments).toEqual([]);
   });
 
-  it('schedule + readiness totals 16 round trips (source-audited composition)', async () => {
+  it('rejects the pre-fix schedule_assignments.notes projection with a 42703-style 400', async () => {
+    // The exact top-level projection that shipped before the fix. If the
+    // loader regresses to it, this guard reproduces the live PostgREST failure
+    // that surfaced as the schedule tab's generic 500.
+    const oldSelect = [
+      'id', 'service_id', 'member_id', 'role_id', 'instrument_id', 'is_leader', 'is_devotion', 'status', 'notes',
+      'created_at', 'updated_at',
+      'member:members(id, full_name, status, avatar_url)',
+      'role:roles(id, name)',
+      'instrument:instruments(id, name)',
+    ].join(', ');
+    const url = new URL('https://placeholder.supabase.co/rest/v1/schedule_assignments');
+    url.searchParams.set('select', oldSelect);
+
+    expect(invalidScheduleAssignmentColumn(oldSelect)).toBe('notes');
+    const response = await makeMockFetch()(url);
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: '42703',
+      message: 'column schedule_assignments.notes does not exist',
+    });
+  });
+
+  it('accepts embedded relation tokens while validating only top-level schedule_assignments columns', async () => {
+    const select = [
+      'id', 'service_id', 'member_id', 'role_id', 'instrument_id',
+      'is_leader', 'is_devotion', 'status', 'created_at', 'updated_at',
+      'member:members(id, full_name, status, avatar_url)',
+      'role:roles(id, name)',
+      'instrument:instruments(id, name)',
+    ].join(', ');
+    const url = new URL('https://placeholder.supabase.co/rest/v1/schedule_assignments');
+    url.searchParams.set('select', select);
+
+    expect(invalidScheduleAssignmentColumn(select)).toBeUndefined();
+    const response = await makeMockFetch()(url);
+
+    expect(response.status).toBe(200);
+  });
+
+  it('schedule + readiness totals 19 unmemoized round trips (12 + 7)', async () => {
     const scheduleStore = createRoundTripStore();
     const readinessStore = createRoundTripStore();
     const countingFetch = createCountingFetch(makeMockFetch());
@@ -181,8 +303,8 @@ describe('schedule data round-trip counts (real loaders + counting fetch)', () =
     await runWithRoundTripStore(scheduleStore, () => loadScheduleData('church-1', 0, 2026));
     await runWithRoundTripStore(readinessStore, () => loadAvailabilityReadiness('church-1', 0, 2026));
 
-    expect(scheduleStore.records).toHaveLength(10);
-    expect(readinessStore.records).toHaveLength(6);
-    expect(scheduleStore.records.length + readinessStore.records.length).toBe(16);
+    expect(scheduleStore.records).toHaveLength(12);
+    expect(readinessStore.records).toHaveLength(7);
+    expect(scheduleStore.records.length + readinessStore.records.length).toBe(19);
   });
 });

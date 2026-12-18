@@ -1,4 +1,5 @@
 ﻿import { getAdminClient } from '@/lib/auth/server';
+import { getCachedActiveMinistries, getCachedChurchSettings, getCachedMinistryInstruments, getCachedMinistryRules } from '@/lib/cache/config-cache';
 import { normalizeMinistryRules, toSchedulingRuleConfigs } from '@/lib/ministries/rules';
 import { Availability, Instrument, Member, MemberRole, MemberSkill, Role, ScheduleAssignment, Service } from '@/lib/types/database';
 import { ScheduleContext, SchedulingRuleConfig } from '@/lib/types/scheduling';
@@ -22,18 +23,18 @@ export interface ScheduleData {
 
 export async function loadScheduleData(churchId: string, month: number, year: number, ministryId?: string): Promise<ScheduleData> {
   const admin = getAdminClient();
-  let ministryQuery = admin.from('ministries').select('id, config').eq('church_id', churchId).eq('is_active', true).order('priority', { ascending: true }).limit(1);
-  if (ministryId) ministryQuery = ministryQuery.eq('id', ministryId);
-  const [{ data: ministryRows, error: ministryError }, { data: church, error: churchError }, { data: memberRows, error: membersError }] = await Promise.all([
-    ministryQuery,
-    admin.from('churches').select('settings').eq('id', churchId).maybeSingle(),
+
+  // Configuration slices are cached by authenticated church id; all member,
+  // service, availability, and assignment data below stays live per request.
+  const [ministries, settings, { data: memberRows, error: membersError }] = await Promise.all([
+    getCachedActiveMinistries(churchId),
+    getCachedChurchSettings(churchId),
     admin.from('members').select('id, user_id, church_id, department_id, full_name, login_name, nickname, gender, phone, avatar_url, status, max_monthly_assignments, priority_score, last_scheduled_date, total_assignments, notes, created_at, updated_at').eq('church_id', churchId),
-  ]);
-  if (ministryError || churchError || membersError) throw new Error('Could not load schedule data.');
-  const ministry = rows(ministryRows)[0];
+  ]).catch(() => { throw new Error('Could not load schedule data.'); });
+  if (membersError) throw new Error('Could not load schedule data.');
+  const ministry = ministryId ? ministries.find((item) => item.id === ministryId) : ministries[0];
   if (!ministry) throw new Error('No active ministry is configured for this church.');
-  const ministryUuid = text(ministry.id);
-  if (!ministryUuid) throw new Error('The active ministry is invalid.');
+  const ministryUuid = ministry.id;
 
   // One query for all month services (all ministries) then derive the selected
   // ministry view in memory. This preserves the monthly assignment ledger scope
@@ -54,20 +55,19 @@ export async function loadScheduleData(churchId: string, month: number, year: nu
   });
 
   const memberIds = rows(memberRows).map((row) => text(row.id)).filter((id): id is string => Boolean(id));
-  const [{ data: roleRows, error: rolesError }, { data: skillRows, error: skillsError }, { data: availabilityRows, error: availabilityError }, { data: rulesRows, error: rulesError }, { data: instrumentRows, error: instrumentsError }] = await Promise.all([
+  const [{ data: roleRows, error: rolesError }, { data: skillRows, error: skillsError }, { data: availabilityRows, error: availabilityError }, rulesRows, instruments] = await Promise.all([
     admin.from('member_roles').select('id, member_id, role_id, skill_level, is_preferred, created_at, role:roles!inner(id, ministry_id, name, description, min_required, max_allowed, priority, is_active, created_at)').in('member_id', memberIds).eq('role.ministry_id', ministryUuid).eq('role.is_active', true),
     admin.from('member_skills').select('id, member_id, instrument_id, skill_level, is_primary, fallback_member_id, created_at, instrument:instruments(id, ministry_id, name, description, is_required, min_count, max_count, slot_counts, created_at)').in('member_id', memberIds),
     admin.from('availability').select('id, member_id, church_id, type, week_number, month, year, date, end_date, reason, status, submission_id, revision_note, created_at').eq('church_id', churchId).in('status', ['pending', 'approved']),
-    admin.from('ministry_rules').select('id, ministry_id, rule_type, rule_config, is_active, severity').eq('ministry_id', ministryUuid),
-    admin.from('instruments').select('id, ministry_id, name, description, is_required, min_count, max_count, slot_counts, created_at').eq('ministry_id', ministryUuid),
-  ]);
-  if (rolesError || skillsError || availabilityError || rulesError || instrumentsError) throw new Error('Could not load scheduling configuration.');
+    getCachedMinistryRules(churchId, ministryUuid),
+    getCachedMinistryInstruments(churchId, ministryUuid),
+  ]).catch(() => { throw new Error('Could not load scheduling configuration.'); });
+  if (rolesError || skillsError || availabilityError) throw new Error('Could not load scheduling configuration.');
 
   const roles = rows(roleRows).map((row) => ({ ...row, role: row.role } as unknown as MemberRole));
   const skills = rows(skillRows).map((row) => ({ ...row, instrument: row.instrument } as unknown as MemberSkill));
   const availability = rows(availabilityRows) as unknown as Availability[];
   const members = rows(memberRows).map((row) => ({ ...row, roles: roles.filter((role) => role.member_id === row.id), skills: skills.filter((skill) => skill.member_id === row.id), availability: availability.filter((item) => item.member_id === row.id) } as unknown as Member));
-  const settings = (church?.settings && typeof church.settings === 'object' ? church.settings : {}) as Record<string, unknown>;
   const ministryConfig = (ministry.config && typeof ministry.config === 'object' ? ministry.config : {}) as Record<string, unknown>;
   const defaults = {
     max_monthly: number(settings.default_max_monthly_assignments) ?? 3,
@@ -82,7 +82,7 @@ export async function loadScheduleData(churchId: string, month: number, year: nu
   const allServiceIds = monthServiceRows.map((row) => text(row.id)).filter((id): id is string => Boolean(id));
   const activeServiceIds = monthServiceRows.filter((row) => text(row.status) !== 'archived').map((row) => text(row.id)).filter((id): id is string => Boolean(id));
   const { data: assignmentRows, error: assignmentsError } = allServiceIds.length
-    ? await admin.from('schedule_assignments').select('id, service_id, member_id, role_id, instrument_id, is_leader, is_devotion, status, notes, created_at, updated_at, member:members(id, full_name, status, avatar_url), role:roles(id, name), instrument:instruments(id, name)').in('service_id', allServiceIds)
+    ? await admin.from('schedule_assignments').select('id, service_id, member_id, role_id, instrument_id, is_leader, is_devotion, status, created_at, updated_at, member:members(id, full_name, status, avatar_url), role:roles(id, name), instrument:instruments(id, name)').in('service_id', allServiceIds)
     : { data: [], error: null };
   if (assignmentsError) throw new Error('Could not load schedule assignments.');
   const services = serviceRows as unknown as Service[];
@@ -98,7 +98,7 @@ export async function loadScheduleData(churchId: string, month: number, year: nu
   return {
     members,
     roles: rows(roleRows).map((row) => row.role).filter(Boolean) as unknown as Role[],
-    instruments: rows(instrumentRows) as unknown as Instrument[],
+    instruments,
     rules: ruleConfigs,
     config: {
       allows_dual_role: ministryConfig.allows_dual_role === true,
@@ -110,4 +110,3 @@ export async function loadScheduleData(churchId: string, month: number, year: nu
     monthlyAssignments,
   };
 }
-
