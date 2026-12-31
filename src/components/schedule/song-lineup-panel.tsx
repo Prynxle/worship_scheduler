@@ -14,11 +14,13 @@ export type ServiceLineup = {
   id: string; status: 'submitted' | 'confirmed' | 'withdrawn'; submitted_at: string; updated_at: string;
   songs: SongItem[];
 };
-export type ServiceTeamMember = { name: string; role: string; instrument: string | null; is_leader: boolean };
+export type ServiceTeamMember = { name: string; role: string; instrument: string | null; is_leader: boolean; is_devotion?: boolean };
 export type SongService = {
   service_id: string; date: string; week_number: number; leader_name: string;
   instrumentalists: { name: string; instrument: string }[]; backups: string[];
+  schedule_status?: string; schedule_version?: number;
   team?: ServiceTeamMember[];
+  devotion_name?: string;
   is_leader?: boolean; lineup: ServiceLineup | null;
 };
 
@@ -39,9 +41,10 @@ export function SongLineupPanel({ service, onRefresh }: Props) {
   const leaderCanEdit = service.is_leader === true;
   const hasLineup = !!service.lineup;
   const team = service.team ?? [
-    ...(service.leader_name && service.leader_name !== 'Unassigned' ? [{ name: service.leader_name, role: 'Worship Leader', instrument: null, is_leader: true }] : []),
-    ...service.instrumentalists.map((item) => ({ name: item.name, role: 'Instrumentalist', instrument: item.instrument, is_leader: false })),
-    ...service.backups.map((name) => ({ name, role: 'Backup Singer', instrument: null, is_leader: false })),
+    ...(service.leader_name && service.leader_name !== 'Unassigned' ? [{ name: service.leader_name, role: 'Worship Leader', instrument: null, is_leader: true, is_devotion: false }] : []),
+    ...service.instrumentalists.map((item) => ({ name: item.name, role: 'Instrumentalist', instrument: item.instrument, is_leader: false, is_devotion: false })),
+    ...service.backups.map((name) => ({ name, role: 'Backup Singer', instrument: null, is_leader: false, is_devotion: false })),
+    ...(service.devotion_name && service.devotion_name !== 'Unassigned' ? [{ name: service.devotion_name, role: 'Devotion', instrument: null, is_leader: false, is_devotion: true }] : []),
   ];
 
   function updateSong(index: number, key: keyof SongItem, value: string) {
@@ -90,6 +93,7 @@ export function SongLineupPanel({ service, onRefresh }: Props) {
                     <span className="block truncate text-sm font-medium text-foreground">{person.name}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
                       {person.role}{person.instrument ? <span className="text-foreground/60"> · {person.instrument}</span> : null}
+                      {person.is_devotion ? <span className="text-foreground/60"> · Devotion</span> : null}
                     </span>
                   </span>
                 </li>

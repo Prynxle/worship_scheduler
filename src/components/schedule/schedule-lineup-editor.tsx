@@ -373,7 +373,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
                             <ShieldCheck className="h-3 w-3" aria-hidden="true" />Leader
                           </Badge>
                         ) : null}
-                        {row.is_devotion ? <Badge variant="outline" className="h-5" title="Devotion assignment is managed outside this panel">Devotion</Badge> : null}
+                        {row.is_devotion ? <Badge variant="outline" className="h-5" title="This member leads devotion">Devotion</Badge> : null}
                         {isNew ? <Badge variant="secondary" className="h-5">New</Badge> : isChanged ? <Badge variant="secondary" className="h-5">Edited</Badge> : null}
                       </div>
                       <Button
@@ -387,7 +387,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
-                    <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
+                    <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-4 sm:items-end">
                       <div className="min-w-0 space-y-1.5">
                         <Label htmlFor={`assignment-member-${displayIndex}`} className="gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                           <UserRound className="h-3.5 w-3.5" aria-hidden="true" />Member
@@ -409,7 +409,7 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
                           // The shared classifier, not a second inline `=== 'worship leader'`.
                           // The editor's marker and the server's Rule 7 check must agree on
                           // the same row, or saving marks a leader the server will refuse.
-                          setRows((current) => current.map((item) => item.key === row.key ? { ...item, role_id: value, is_leader: role?.name ? isWorshipLeaderRoleName(role.name) : false } : item));
+                          setRows((current) => current.map((item) => item.key === row.key ? { ...item, role_id: value, is_leader: role?.name ? isWorshipLeaderRoleName(role.name) : false, is_devotion: role?.name ? isDevotionRoleName(role.name) : false } : item));
                         }}>
                           <SelectTrigger id={`assignment-role-${displayIndex}`} className="w-full min-w-0 bg-background/70 md:min-h-10">
                             <SelectValue placeholder="Choose role" className="min-w-0 truncate">{labels.role}</SelectValue>
@@ -430,6 +430,33 @@ export function ScheduleLineupEditor({ open, onOpenChange, serviceId, scheduleVe
                             {instrumentOptions.map((option) => <SelectItem key={option.id} value={option.id} className="min-w-0"><span className="block min-w-0 truncate">{optionLabel(option)}</span></SelectItem>)}
                           </SelectContent>
                         </Select>
+                      </div>
+                      <div className="min-w-0 space-y-1.5">
+                        <Label className="gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                          Devotion
+                        </Label>
+                        <Checkbox
+                          checked={row.is_devotion}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setRows((current) =>
+                                current.map((item) =>
+                                  item.key === row.key
+                                    ? { ...item, is_devotion: true }
+                                    : { ...item, is_devotion: false }
+                                )
+                              );
+                            } else {
+                              setRows((current) =>
+                                current.map((item) =>
+                                  item.key === row.key
+                                    ? { ...item, is_devotion: false }
+                                    : item
+                                )
+                              );
+                            }
+                          }}
+                        />
                       </div>
                     </div>
                   </div>
