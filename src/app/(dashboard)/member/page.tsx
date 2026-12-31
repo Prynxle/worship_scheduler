@@ -72,6 +72,7 @@ export default function MemberPage() {
   const [submissionLoadedFor, setSubmissionLoadedFor] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const submissionRequest = useRef(0);
+  const songServicesRequest = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -127,19 +128,25 @@ export default function MemberPage() {
     }
   }, [member, month, year, setWeekReasons]);
 
-  const loadSongServices = useCallback(async () => {
+  const loadSongServices = useCallback(async (showLoading = true) => {
     if (!member) return;
-    setLoadingSongs(true);
-    setSongError('');
+    const requestId = ++songServicesRequest.current;
+    if (showLoading) setLoadingSongs(true);
     try {
       const session = (await getSupabaseClient().auth.getSession()).data.session;
       if (!session) throw new Error('Your session has expired. Please sign in again.');
-      const response = await fetch(`/api/song-lineups?month=${month}&year=${year}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+      const response = await fetch(`/api/song-lineups?month=${month}&year=${year}`, { cache: 'no-store', headers: { Authorization: `Bearer ${session.access_token}` } });
       const result = await response.json() as { services?: SongService[]; error?: string };
       if (!response.ok) throw new Error(result.error ?? 'Could not load song lineups.');
-      setSongServices(result.services ?? []);
-    } catch (loadError) { setSongError(loadError instanceof Error ? loadError.message : 'Could not load song lineups.'); }
-    finally { setLoadingSongs(false); }
+      if (requestId === songServicesRequest.current) {
+        setSongServices(result.services ?? []);
+        setSongError('');
+      }
+    } catch (loadError) {
+      if (requestId === songServicesRequest.current) setSongError(loadError instanceof Error ? loadError.message : 'Could not load song lineups.');
+    } finally {
+      if (requestId === songServicesRequest.current) setLoadingSongs(false);
+    }
   }, [member, month, year]);
 
   // Refresh server state when the member or selected month changes.
@@ -160,7 +167,16 @@ export default function MemberPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'song_lineups' }, () => { void loadSongServices(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'song_lineup_songs' }, () => { void loadSongServices(); })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    // RLS hides draft assignment rows from member Realtime subscriptions.
+    // Refresh the tenant-scoped API while visible so all coordinator-edited
+    // assignments are reflected without exposing draft rows to the browser.
+    const refreshTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadSongServices(false);
+    }, 5000);
+    return () => {
+      window.clearInterval(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
   }, [member, loadSubmission, loadSongServices]);
 
   async function submitMonth() {
