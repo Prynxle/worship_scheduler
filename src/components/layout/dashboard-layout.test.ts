@@ -32,3 +32,53 @@ describe('DashboardLayout mobile drawer contract', () => {
     expect(layout).toContain('onMenuClick={standalone ? undefined :');
   });
 });
+
+/**
+ * Static source contracts for the viewport-pinned dashboard shell. These
+ * assertions only check that the wiring is present in the source; runtime
+ * cleanup symmetry, geometry under hostile root scroll, and internal scrolling
+ * are verified in a real browser with Playwright.
+ */
+const globals = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+
+describe('DashboardLayout viewport containment contract', () => {
+  it('keeps contained scrolling for staff and document scrolling for members', () => {
+    expect(layout).toContain("data-dashboard-shell={standalone ? 'document-scroll' : 'contained-scroll'}");
+    expect(layout).toContain("'fixed inset-0 flex h-dvh w-full overflow-hidden bg-background'");
+    expect(layout).toContain("'flex min-h-dvh w-full flex-col bg-background'");
+    expect(layout).toContain("? 'flex min-w-0 flex-1 flex-col'");
+    expect(layout).toContain(": 'flex min-w-0 flex-1 flex-col overflow-hidden'}>");
+    expect(layout).toContain("if (pathname === '/member') return;");
+    expect(layout).toContain("'min-h-0 flex-1 overflow-x-clip overflow-y-auto bg-background");
+    expect(layout).toContain("'flex-1 bg-background px-4 pt-6 pb-");
+  });
+
+  it('locks root overflow and overscroll with symmetric inline cleanup', () => {
+    expect(layout).toContain('const html = document.documentElement;');
+    expect(layout).toContain('const body = document.body;');
+    expect(layout).toContain("html.style.overflow = 'hidden';");
+    expect(layout).toContain("body.style.overflow = 'hidden';");
+    expect(layout).toContain("CSS.supports('overflow', 'clip')");
+    expect(layout).toContain("html.style.overflow = 'clip';");
+    expect(layout).toContain("body.style.overflow = 'clip';");
+    expect(layout).toContain("html.style.overscrollBehavior = 'none';");
+    expect(layout).toContain("body.style.overscrollBehavior = 'none';");
+    expect(layout).toContain('html.style.overscrollBehavior = prevHtmlOverscrollBehavior;');
+    expect(layout).toContain('body.style.overscrollBehavior = prevBodyOverscrollBehavior;');
+    expect(layout).toContain('html.style.overflow = prevHtmlOverflow;');
+    expect(layout).toContain('body.style.overflow = prevBodyOverflow;');
+  });
+
+  it('scopes the root containment CSS to mounted dashboard shells', () => {
+    expect(globals).toContain('html:has([data-dashboard-shell="contained-scroll"]),');
+    expect(globals).toContain('body:has([data-dashboard-shell="contained-scroll"]) {');
+    const block = globals.match(
+      /html:has\(\[data-dashboard-shell="contained-scroll"\]\),\s*body:has\(\[data-dashboard-shell="contained-scroll"\]\)\s*\{([^}]*)\}/
+    );
+    expect(block).not.toBeNull();
+    expect(block?.[1]).toContain('height: 100dvh;');
+    expect(block?.[1]).toContain('overflow: hidden;');
+    expect(block?.[1]).toContain('overflow: clip;');
+    expect(block?.[1]).toContain('overscroll-behavior: none;');
+  });
+});

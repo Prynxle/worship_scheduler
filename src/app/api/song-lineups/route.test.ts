@@ -117,6 +117,44 @@ describe('GET /api/song-lineups', () => {
       `availability_reset_at.is.null,date.lt.${formatLocalDate(new Date())}`,
     );
   });
+
+  it('returns the assigned service team so members can see who they are serving with', async () => {
+    getAuthContext.mockResolvedValue(auth);
+    services.resolve({ data: [{ id: 'service-1', date: '2099-05-03', week_number: 1, status: 'published' }], error: null });
+    lineups.resolve({ data: [], error: null });
+    let call = 0;
+    const assignmentsForGet = {
+      ...assignments,
+      select: vi.fn(() => assignmentsForGet),
+      eq: vi.fn(() => assignmentsForGet),
+      in: vi.fn(() => assignmentsForGet),
+      then: (onFulfilled: (value: unknown) => unknown) => {
+        call += 1;
+        const result = call === 1
+          ? { data: [{ service_id: 'service-1' }], error: null }
+          : { data: [
+              { service_id: 'service-1', member_id: 'member-lead', is_leader: true, instrument_id: null, member: { full_name: 'Lead Person' }, role: { name: 'Worship Leader' }, instrument: null },
+              { service_id: 'service-1', member_id: 'member-2', is_leader: false, instrument_id: 'inst-1', member: { full_name: 'Keys Person' }, role: { name: 'Keyboardist' }, instrument: { name: 'Keyboard' } },
+              { service_id: 'service-1', member_id: 'member-3', is_leader: false, instrument_id: null, member: { full_name: 'Backup Person' }, role: { name: 'Backup Singer' }, instrument: null },
+            ], error: null };
+        return Promise.resolve(result).then(onFulfilled);
+      },
+    };
+    getAdminClient.mockReturnValue({
+      from: vi.fn((table: string) => (table === 'services' ? services : table === 'song_lineups' ? lineups : assignmentsForGet)),
+      rpc: vi.fn(),
+    });
+
+    const response = await GET(makeGetRequest());
+
+    expect(response.status).toBe(200);
+    const body = await response.json() as { services: Array<{ team: Array<{ name: string; role: string; instrument: string | null; is_leader: boolean }> }> };
+    expect(body.services[0]?.team).toEqual([
+      { name: 'Lead Person', role: 'Worship Leader', instrument: null, is_leader: true },
+      { name: 'Keys Person', role: 'Keyboardist', instrument: 'Keyboard', is_leader: false },
+      { name: 'Backup Person', role: 'Backup Singer', instrument: null, is_leader: false },
+    ]);
+  });
 });
 
 describe('POST /api/song-lineups', () => {

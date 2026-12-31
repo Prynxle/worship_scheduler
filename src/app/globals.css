@@ -163,10 +163,12 @@
   html {
     @apply font-sans;
   }
-  html:has([data-dashboard-shell]),
-  body:has([data-dashboard-shell]) {
+  html:has([data-dashboard-shell="contained-scroll"]),
+  body:has([data-dashboard-shell="contained-scroll"]) {
     height: 100dvh;
     overflow: hidden;
+    overflow: clip;
+    overscroll-behavior: none;
   }
 }
 
@@ -899,6 +901,28 @@
    long list scrolling inside its own Card. */
 @media (min-width: 80rem) {
   .evc-event-panel {
+    contain: size;
+  }
+}
+
+/* Size containment for member workspace calendar wrapper.
+   The EventCalendar renders at full intrinsic height (~4000px) which inflates
+   the parent grid row and body scrollHeight even when wrapped in max-h-[60vh].
+   `contain: size` makes the wrapper's layout size independent of the calendar's
+   intrinsic content height, so the max-h constraint actually limits the grid row. */
+@media (max-width: 79.99rem) {
+  .member-calendar-wrapper {
+    contain: size;
+  }
+}
+
+/* Size containment for constrained EventCalendar internal grid.
+   When EventCalendar is constrained (h-full), its internal grid switches to flex
+   layout. `contain: size` prevents the flex container's intrinsic height (based on
+   its children) from propagating to the parent layout, so the max-h constraint on
+   the wrapper actually limits the grid row height. */
+@media (max-width: 79.99rem) {
+  .evc-constrained-grid {
     contain: size;
   }
 }

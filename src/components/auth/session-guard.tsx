@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
+import { requestWithSessionRecovery } from '@/lib/auth/session-request';
 import { SessionProvider, type SessionUser } from '@/contexts/session-context';
 import { DashboardLoadingSkeleton } from '@/components/ui/loading-skeleton';
 
@@ -31,9 +32,11 @@ export function SessionGuard({ children }: SessionGuardProps) {
           router.replace('/login');
           return;
         }
-        const response = await fetch('/api/auth/me', {
-          headers: { Authorization: `Bearer ${data.session.access_token}` },
-        });
+        const response = await requestWithSessionRecovery(
+          '/api/auth/me',
+          {},
+          data.session.access_token,
+        );
         if (!response.ok) {
           router.replace('/login');
           return;

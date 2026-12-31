@@ -43,7 +43,7 @@ async function getAuthHeaders(): Promise<Record<string, string> | null> {
   return session ? { Authorization: `Bearer ${session.access_token}` } : null;
 }
 
-export function EventCalendar({ canManage }: { canManage: boolean }) {
+export function EventCalendar({ canManage, className }: { canManage: boolean; className?: string }) {
   const today = useMemo(() => new Date(), []);
   const [events, setEvents] = useState<ChurchEvent[]>([]);
   const [selectedDate, setSelectedDate] = useState(toIso(today));
@@ -197,8 +197,9 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
     setSelectedDate(toIso(date));
   }
 
+  const isConstrained = className?.includes('h-full');
   return (
-    <div className="space-y-2.5">
+    <div className={`flex flex-col min-h-0 space-y-2.5 ${className ?? ''}`}>
       {/* One wrapper element so this component owns the gap between the search
           field and the two Cards below it. Returning a fragment handed those
           children straight to the embedder, so the embedder's own vertical
@@ -224,9 +225,15 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
           longer list, and the month grid gets stretched with empty space under it.
 
           Below `xl` this grid is a single column, each Card is its own auto-height row,
-          and stretching is a no-op. */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]">
-        <Card className="border-border/70 shadow-layered">
+          and stretching is a no-op.
+
+          When constrained (h-full), the grid becomes a flex column with `contain: size`
+          that fills the available height and does NOT contribute intrinsic height to
+          the parent layout. Children scroll internally. */}
+      <div className={isConstrained
+        ? 'flex flex-col gap-6 min-h-0 flex-1 evc-constrained-grid'
+        : 'grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]'}>
+        <Card className={`border-border/70 shadow-layered ${isConstrained ? 'min-h-0 flex-1 flex flex-col' : ''}`}>
           <CardHeader className="flex flex-row items-center justify-between border-b border-border/60">
             <div>
               <CardTitle className="text-base">{monthLabel}</CardTitle>
@@ -247,18 +254,19 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
               reopen the gap. The Card is `overflow-hidden` with rounded corners, so the
               grid is clipped to the border rather than bleeding past it. Horizontal padding
               is untouched, so the day cells keep their inset from the Card's sides. */}
-          <CardContent className="p-0 -mb-(--card-spacing)">
+          <CardContent className={`p-0 -mb-(--card-spacing) ${isConstrained ? 'min-h-0 flex-1 flex flex-col overflow-hidden' : ''}`}>
             <EventCalendarGrid
               events={visibleEvents}
               year={year}
               month={month}
               selectedDate={selectedDate}
               onSelectDate={selectDate}
+              constrained={isConstrained}
             />
           </CardContent>
         </Card>
 
-        <Card className="evc-event-panel min-h-0 border-border/70 shadow-layered">
+        <Card className={`evc-event-panel min-h-0 border-border/70 shadow-layered ${isConstrained ? 'min-h-0 flex-1 flex flex-col' : ''}`}>
           <CardHeader className="border-b border-border/60">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -323,7 +331,7 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
                 the list ends exactly level with the Card. An earlier `pb-1` here left a
                 gap above the bottom border, which read as the content stopping short. */}
             {selectedEvents.length ? (
-              <div className="evc-event-scroll min-h-0 flex-1 snap-y snap-proximity space-y-3 overflow-y-scroll overscroll-contain pr-2 max-h-[60vh] xl:max-h-none">
+              <div className={`evc-event-scroll min-h-0 flex-1 snap-y snap-proximity space-y-3 overflow-y-scroll overscroll-contain pr-2 ${isConstrained ? 'max-h-none' : 'max-h-[60vh] xl:max-h-none'}`}>
               {selectedEvents.map((event) => (
                 <div key={event.id} className="snap-start rounded-xl border border-border/70 bg-secondary/25 p-4">
                   <div className="flex items-start justify-between gap-3">
@@ -351,13 +359,13 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
               ))}
             </div>
             ) : loading ? (
-              <div aria-busy="true" aria-label="Loading events" role="status" className="space-y-3 py-2"><div className="h-16 animate-pulse motion-reduce:animate-none rounded-xl bg-muted" /><div className="h-16 animate-pulse motion-reduce:animate-none rounded-xl bg-muted" /><span className="sr-only">Loading events</span></div>
+              <div aria-busy="true" aria-label="Loading events" role="status" className={`space-y-3 py-2 ${isConstrained ? 'min-h-0 flex-1 flex flex-col items-center justify-center' : ''}`}><div className="h-16 animate-pulse motion-reduce:animate-none rounded-xl bg-muted" /><div className="h-16 animate-pulse motion-reduce:animate-none rounded-xl bg-muted" /><span className="sr-only">Loading events</span></div>
             ) : error ? (
-              <div className="rounded-xl border border-dashed border-border p-6 text-center"><p className="text-sm text-muted-foreground">Events could not be loaded.</p><Button className="mt-3" size="sm" variant="outline" onClick={() => { setLoading(true); void loadEvents(); }}>Try again</Button></div>
+              <div className={`rounded-xl border border-dashed border-border p-6 text-center ${isConstrained ? 'min-h-0 flex-1 flex flex-col items-center justify-center' : ''}`}><p className="text-sm text-muted-foreground">Events could not be loaded.</p><Button className="mt-3" size="sm" variant="outline" onClick={() => { setLoading(true); void loadEvents(); }}>Try again</Button></div>
             ) : (
               /* `flex-1` so the empty state also spans the Card rather than sitting at
                  the top with the Card's height left below it. */
-              <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center">
+              <div className={`flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center ${isConstrained ? 'min-h-0' : ''}`}>
                 <CalendarDays className="mx-auto size-7 text-muted-foreground" />
                 <p className="mt-3 text-sm font-medium">Nothing scheduled yet</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{canManage ? 'Add an event to keep the team aligned.' : 'Check back soon for the latest ministry moments.'}</p>

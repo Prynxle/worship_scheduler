@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   outputFileTracingRoot: process.cwd(),
+  allowedDevOrigins:['192.168.1.10'],
   turbopack: {
     root: process.cwd(),
   },
