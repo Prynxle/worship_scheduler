@@ -43,7 +43,7 @@ async function getAuthHeaders(): Promise<Record<string, string> | null> {
   return session ? { Authorization: `Bearer ${session.access_token}` } : null;
 }
 
-export function EventCalendar({ canManage }: { canManage: boolean }) {
+export function EventCalendar({ canManage, className }: { canManage: boolean; className?: string }) {
   const today = useMemo(() => new Date(), []);
   const [events, setEvents] = useState<ChurchEvent[]>([]);
   const [selectedDate, setSelectedDate] = useState(toIso(today));
@@ -197,8 +197,9 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
     setSelectedDate(toIso(date));
   }
 
+  const isConstrained = className?.includes('h-full');
   return (
-    <div className="space-y-2.5">
+    <div className={`flex flex-col min-h-0 space-y-2.5 ${className ?? ''}`}>
       {/* One wrapper element so this component owns the gap between the search
           field and the two Cards below it. Returning a fragment handed those
           children straight to the embedder, so the embedder's own vertical
@@ -224,9 +225,15 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
           longer list, and the month grid gets stretched with empty space under it.
 
           Below `xl` this grid is a single column, each Card is its own auto-height row,
-          and stretching is a no-op. */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]">
-        <Card className="border-border/70 shadow-layered">
+          and stretching is a no-op.
+
+          When constrained (h-full), the grid becomes a flex column with `contain: size`
+          that fills the available height and does NOT contribute intrinsic height to
+          the parent layout. */}
+      <div className={isConstrained
+        ? 'flex flex-col gap-6 min-h-0 flex-1 overflow-hidden evc-constrained-grid'
+        : 'grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]'}>
+        <Card className={`border-border/70 shadow-layered ${isConstrained ? 'min-h-0 flex-1 flex flex-col' : ''}`}>
           <CardHeader className="flex flex-row items-center justify-between border-b border-border/60">
             <div>
               <CardTitle className="text-base">{monthLabel}</CardTitle>
@@ -258,7 +265,7 @@ export function EventCalendar({ canManage }: { canManage: boolean }) {
           </CardContent>
         </Card>
 
-        <Card className="evc-event-panel min-h-0 border-border/70 shadow-layered">
+        <Card className={`evc-event-panel min-h-0 border-border/70 shadow-layered ${isConstrained ? 'min-h-0 flex-1 flex flex-col' : ''}`}>
           <CardHeader className="border-b border-border/60">
             <div className="flex items-start justify-between gap-3">
               <div>
