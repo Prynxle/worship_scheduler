@@ -39,6 +39,7 @@ interface EventCalendarGridProps {
   month: number;
   selectedDate: string;
   onSelectDate: (date: Date) => void;
+  constrained?: boolean;
 }
 
 /**
@@ -51,6 +52,7 @@ export function EventCalendarGrid({
   month,
   selectedDate,
   onSelectDate,
+  constrained = false,
 }: EventCalendarGridProps) {
   const calendarRef = useRef<CalendarRef>(null);
   const cellKeydowns = useRef(new Map<HTMLElement, (event: KeyboardEvent) => void>());
@@ -107,7 +109,7 @@ export function EventCalendarGrid({
       {/* The seven-day grid needs ~336px to give every day cell a 48px tap
           target. Below that, scroll inside this container rather than letting
           the page scroll horizontally. */}
-      <div className="overflow-x-auto overscroll-x-contain">
+      <div className={constrained ? 'overflow-x-auto overflow-y-auto overscroll-contain' : 'overflow-x-auto overscroll-x-contain'}>
         <FullCalendar
           ref={calendarRef}
           plugins={[dayGridPlugin, interactionPlugin, classicThemePlugin]}

@@ -24,20 +24,38 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     setSidebarOpen(false);
   }, [pathname]);
 
-  // The dashboard shell scrolls `main` internally; lock document scroll so the
-  // root body (shared with the landing page) does not add an outer page scrollbar.
+  // Staff dashboard shells scroll `main` internally; lock document scroll so
+  // the shared root body does not add a second scrollbar. The member workspace
+  // keeps document scrolling for its long mobile form.
+  // `hidden` is the fallback; `clip` also blocks programmatic/focus-driven root
+  // scrolling that would otherwise displace the shell and leave a blank gap.
   useEffect(() => {
+    // The member workspace is a long mobile form. Let the document own its
+    // scroll position so focusing a service-week checkbox cannot move a nested
+    // scroller independently of the visible mobile viewport.
+    if (pathname === '/member') return;
+
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
     const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscrollBehavior = html.style.overscrollBehavior;
+    const prevBodyOverscrollBehavior = body.style.overscrollBehavior;
     html.style.overflow = 'hidden';
     body.style.overflow = 'hidden';
+    if (typeof CSS !== 'undefined' && CSS.supports('overflow', 'clip')) {
+      html.style.overflow = 'clip';
+      body.style.overflow = 'clip';
+    }
+    html.style.overscrollBehavior = 'none';
+    body.style.overscrollBehavior = 'none';
     return () => {
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscrollBehavior;
+      body.style.overscrollBehavior = prevBodyOverscrollBehavior;
     };
-  }, []);
+  }, [pathname]);
 
   // The member workspace is a single self-contained page: the sidebar only ever
   // offered "My workspace" there, so it is dropped along with its mobile sheet,
@@ -46,11 +64,16 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
   const standalone = pathname === '/member';
 
   return (
-    // h-dvh pins the shell to the dynamic viewport so `main` scrolls internally
-    // regardless of the root body's scroll behavior (the landing page must
-    // scroll the document; the dashboard must not). dvh also tracks mobile
-    // browser chrome, avoiding the bottom overflow 100vh causes.
-    <div data-dashboard-shell className="flex h-dvh overflow-hidden bg-background">
+    // Staff shells stay pinned to the viewport and use `main` for scrolling.
+    // The standalone member shell stays in document flow, avoiding the clipped
+    // nested-scroller behavior on mobile when a service-week checkbox receives
+    // focus. The landing page keeps its own document scroll as well.
+    <div
+      data-dashboard-shell={standalone ? 'document-scroll' : 'contained-scroll'}
+      className={standalone
+        ? 'flex min-h-dvh w-full flex-col bg-background'
+        : 'fixed inset-0 flex h-dvh w-full overflow-hidden bg-background'}
+    >
       {!standalone && (
         <>
           <div className="hidden lg:flex">
@@ -71,7 +94,9 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           </Sheet>
         </>
       )}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className={standalone
+        ? 'flex min-w-0 flex-1 flex-col'
+        : 'flex min-w-0 flex-1 flex-col overflow-hidden'}>
         <Header
           title={title}
           subtitle={subtitle}
@@ -80,7 +105,9 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           menuControlsId="mobile-navigation"
           menuButtonRef={menuButtonRef}
         />
-        <main className="flex-1 overflow-x-clip overflow-y-auto bg-background px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8">
+        <main className={standalone
+          ? 'flex-1 bg-background px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8'
+          : 'min-h-0 flex-1 overflow-x-clip overflow-y-auto bg-background px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8'}>
           <div className="mx-auto w-full max-w-[1440px]">{children}</div>
         </main>
       </div>

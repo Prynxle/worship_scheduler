@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getSupabaseClient } from '@/lib/supabase/client';
+import { requestWithSessionRecovery } from '@/lib/auth/session-request';
 import { Availability } from '@/lib/types/database';
 import { getAvailableWeeks, getWeekDateRange } from '@/lib/utils/date-utils';
 import { EventCalendar } from '@/components/events/event-calendar';
@@ -79,7 +80,7 @@ export default function MemberPage() {
       // Justified profile lookup: SessionGuard already resolved identity, but
       // /api/auth/me is the only tenant-scoped source of ministryRoles and
       // instruments needed by MemberProfileCard. Keep this single request.
-      const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+      const response = await requestWithSessionRecovery('/api/auth/me', {}, data.session.access_token);
       if (!response.ok) { router.replace('/dashboard'); return; }
       const result = await response.json() as {
         user: { member_id: string | null; role: string; member_name?: string | null; phone?: string | null };
@@ -268,19 +269,19 @@ export default function MemberPage() {
       <AnnouncementFeed />
 
       <section aria-labelledby="song-lineups-heading" className="space-y-4">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Assigned services</p><h2 id="song-lineups-heading" className="mt-1 font-display text-2xl font-semibold">Weekly worship songs</h2><p className="mt-1 text-sm text-muted-foreground">Songs submitted by your service’s worship leader appear here automatically.</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Assigned services</p><h2 id="song-lineups-heading" className="mt-1 font-display text-2xl font-semibold">Weekly Lineup songs</h2><p className="mt-1 text-sm text-muted-foreground">Songs submitted by your service’s worship leader appear here automatically.</p></div>
         {loadingSongs ? <div role="status" aria-busy="true" className="rounded-xl border border-border p-5 text-sm text-muted-foreground">Loading your service lineups…</div> : songError ? <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{songError}</p> : songServices.length ? <div className="grid gap-4 lg:grid-cols-2">{songServices.map((service) => <SongLineupPanel key={`${service.service_id}-${service.lineup?.updated_at ?? 'empty'}-${service.is_leader}`} service={service} onRefresh={() => void loadSongServices()} />)}</div> : <p className="rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">No service assignments for {monthName(month)} {year}.</p>}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:gap-6">
         {/* `lg:row-span-2` makes this card stretch across both rows the right column
             occupies (calendar + details) instead of stopping at the calendar's
             baseline and leaving a column of dead space. The inner flex column
             lets the submit block settle to the bottom via `mt-auto`, so the
             button does not float mid-card when the right column is taller. */}
-        <Card className="flex flex-col overflow-hidden lg:col-span-5 lg:row-span-2">
+        <Card className="flex flex-col overflow-visible lg:overflow-hidden lg:col-span-5 lg:row-span-2">
           <div className="border-b border-border bg-primary/[0.035] px-5 py-5 sm:px-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Availability response</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Unavailability Submission Tab</p>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-semibold">{monthName(month)} {year}</h2>
               <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${!submission ? 'bg-muted text-muted-foreground' : submission.status === 'approved' ? 'bg-primary/15 text-primary' : submission.status === 'revision_required' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground'}`}>
@@ -299,8 +300,8 @@ export default function MemberPage() {
                   const locked = lockedWeeks.has(weekNumber);
                   const checked = unavailableWeeks.includes(weekNumber) || locked;
                   return (
-                    <label key={weekNumber} className={`group flex min-h-[4.5rem] min-w-0 items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors focus-within:ring-3 focus-within:ring-ring/40 ${locked ? 'cursor-not-allowed border-primary/25 bg-primary/[0.06]' : checked ? 'cursor-pointer border-primary/50 bg-primary/[0.07]' : 'cursor-pointer border-border bg-background/40 hover:border-primary/30 hover:bg-muted/40'}`}>
-                      <input type="checkbox" className="peer sr-only" checked={checked} disabled={locked} onChange={(event) => setUnavailableWeeks((current) => event.target.checked ? [...current, weekNumber].sort((a, b) => a - b) : current.filter((week) => week !== weekNumber))} />
+                    <label key={weekNumber} className={`group relative flex min-h-[4.5rem] min-w-0 items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors focus-within:ring-3 focus-within:ring-ring/40 ${locked ? 'cursor-not-allowed border-primary/25 bg-primary/[0.06]' : checked ? 'cursor-pointer border-primary/50 bg-primary/[0.07]' : 'cursor-pointer border-border bg-background/40 hover:border-primary/30 hover:bg-muted/40'}`}>
+                      <input type="checkbox" className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed" checked={checked} disabled={locked} onChange={(event) => setUnavailableWeeks((current) => event.target.checked ? [...current, weekNumber].sort((a, b) => a - b) : current.filter((week) => week !== weekNumber))} />
                       <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 ${checked ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 bg-transparent text-transparent group-hover:border-primary/50'}`}>
                         <Check className="size-4" strokeWidth={3} />
                       </span>
@@ -338,7 +339,7 @@ export default function MemberPage() {
                   {submission.status === 'approved' ? <CalendarCheck className="size-4" /> : submission.status === 'submitted' ? <Clock3 className="size-4" /> : <X className="size-4" />}
                 </span>
                 <div className="min-w-0 space-y-1">
-                  <p className="text-sm font-semibold">{submission.status === 'approved' ? 'Availability approved' : submission.status === 'revision_required' ? 'Revision requested' : 'Awaiting coordinator review'}</p>
+                  <p className="text-sm font-semibold">{submission.status === 'approved' ? 'Unavailability approved' : submission.status === 'revision_required' ? 'Revision requested' : 'Awaiting coordinator review'}</p>
                   <p className="text-xs text-muted-foreground">{submission.status === 'approved' ? 'Your coordinator approved this month’s response.' : submission.status === 'revision_required' ? 'Update the requested weeks below, then resubmit the month.' : 'You will be notified if a week needs revision.'}</p>
                   {submission.revision_note ? <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">Coordinator request: {submission.revision_note}</p> : null}
                   {submission.reviewed_at && submission.reviewer_name ? <p className="text-xs text-muted-foreground">Reviewed by {submission.reviewer_name} on {new Date(submission.reviewed_at).toLocaleDateString()}.</p> : null}
@@ -369,11 +370,22 @@ export default function MemberPage() {
             wrapped in another Card, which would double the chrome. It self-fetches
             /api/events and self-subscribes, and `canManage={false}` hides
             Add/Delete: a member reads the calendar here rather than navigating to a
-            separate Events tab, which has been removed. */}
-        <div className="space-y-6 lg:col-span-7">
-          <EventCalendar canManage={false} />
-          <Card>
-            <CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading text-base leading-snug font-medium">Availability details</h2>{visibleRequests.length ? <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{visibleRequests.length} week{visibleRequests.length === 1 ? '' : 's'}</span> : null}</div></CardHeader>
+            separate Events tab, which has been removed.
+
+            The left card spans 2 rows (`lg:row-span-2`), so the right column must
+            also span 2 rows to avoid an empty second row. We use a grid with
+            `auto 1fr` rows at `lg+`: the calendar keeps its natural height, and the
+            details card fills the remaining space to match the left card's height.
+
+            On mobile, the calendar is constrained to a reasonable height to prevent
+            it from pushing the details card off-screen and causing layout shifts
+            when the form state changes. */}
+      <div className="grid gap-6 grid-rows-[auto_1fr] lg:col-span-7 lg:row-span-2 lg:grid-rows-[auto_1fr] min-h-0 max-h-[calc(100dvh-var(--header-height,4rem)-var(--spacing-4))] lg:max-h-none overflow-hidden">
+          <div className="member-calendar-wrapper h-[60vh] overflow-hidden lg:h-auto lg:max-h-none shrink-0">
+            <EventCalendar canManage={false} className="h-full overflow-hidden lg:h-auto lg:overflow-visible" />
+          </div>
+          <Card className="min-h-0 flex flex-col lg:flex-1">
+            <CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading text-base leading-snug font-medium">Unavailability details</h2>{visibleRequests.length ? <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{visibleRequests.length} week{visibleRequests.length === 1 ? '' : 's'}</span> : null}</div></CardHeader>
             <CardContent>
               {loadingSubmission && submissionLoadedFor !== `${year}-${month}` ? <div aria-busy="true" aria-label="Loading availability details" role="status" className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : !visibleRequests.length ? <p className="text-sm text-muted-foreground">{submission ? 'No unavailability details were submitted for this month.' : 'Submit the month above, even if you are available every week.'}</p> : <div className="space-y-2">
                 {visibleRequests.map((request) => {

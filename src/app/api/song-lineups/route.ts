@@ -85,6 +85,12 @@ export async function GET(request: NextRequest) {
       leader_name: firstRelation(people.find((item) => item.is_leader)?.member)?.full_name ?? 'Unassigned',
       instrumentalists: people.filter((item) => item.instrument_id).map((item) => ({ name: firstRelation(item.member)?.full_name ?? 'Unknown', instrument: firstRelation(item.instrument)?.name ?? 'Instrument' })),
       backups: people.filter((item) => !item.is_leader && !item.instrument_id && /backup|singer/i.test(firstRelation(item.role)?.name ?? '')).map((item) => firstRelation(item.member)?.full_name ?? 'Unknown'),
+      team: people.map((item) => ({
+        name: firstRelation(item.member)?.full_name ?? 'Unknown',
+        role: firstRelation(item.role)?.name ?? (item.is_leader ? 'Worship Leader' : 'Member'),
+        instrument: firstRelation(item.instrument)?.name ?? null,
+        is_leader: item.is_leader,
+      })),
       lineup: lineup ? { ...lineup, songs: [...(lineup.songs ?? [])].sort((a, b) => a.position - b.position) } : null,
     };
   }) });
