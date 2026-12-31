@@ -166,6 +166,7 @@ export default function MemberPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'availability_submissions', filter: `member_id=eq.${member.id}` }, () => { void loadSubmission(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'song_lineups' }, () => { void loadSongServices(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'song_lineup_songs' }, () => { void loadSongServices(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule_assignments' }, () => { void loadSongServices(); })
       .subscribe();
     // RLS hides draft assignment rows from member Realtime subscriptions.
     // Refresh the tenant-scoped API while visible so all coordinator-edited

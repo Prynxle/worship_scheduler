@@ -148,11 +148,11 @@ describe('GET /api/song-lineups', () => {
     const response = await GET(makeGetRequest());
 
     expect(response.status).toBe(200);
-    const body = await response.json() as { services: Array<{ team: Array<{ name: string; role: string; instrument: string | null; is_leader: boolean }> }> };
+    const body = await response.json() as { services: Array<{ team: Array<{ name: string; role: string; instrument: string | null; is_leader: boolean; is_devotion: boolean }> }> };
     expect(body.services[0]?.team).toEqual([
-      { name: 'Lead Person', role: 'Worship Leader', instrument: null, is_leader: true },
-      { name: 'Keys Person', role: 'Keyboardist', instrument: 'Keyboard', is_leader: false },
-      { name: 'Backup Person', role: 'Backup Singer', instrument: null, is_leader: false },
+      { name: 'Lead Person', role: 'Worship Leader', instrument: null, is_leader: true, is_devotion: false },
+      { name: 'Keys Person', role: 'Keyboardist', instrument: 'Keyboard', is_leader: false, is_devotion: false },
+      { name: 'Backup Person', role: 'Backup Singer', instrument: null, is_leader: false, is_devotion: false },
     ]);
   });
 });

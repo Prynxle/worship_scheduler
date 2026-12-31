@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
   const serviceIds = services.map((service) => service.id);
   const [{ data: lineups, error: lineupError }, { data: assignments, error: assignmentError }] = await Promise.all([
     admin.from('song_lineups').select('id, service_id, submitted_by_member_id, status, submitted_at, confirmed_at, withdrawn_at, updated_at, songs:song_lineup_songs(id, title, song_url, musical_key, chords_url, position)').eq('church_id', auth.churchId).in('service_id', serviceIds),
-    admin.from('schedule_assignments').select('service_id, member_id, is_leader, instrument_id, member:members(full_name), role:roles(name), instrument:instruments(name)').in('service_id', serviceIds),
+    admin.from('schedule_assignments').select('service_id, member_id, is_leader, is_devotion, instrument_id, member:members(full_name), role:roles(name), instrument:instruments(name)').in('service_id', serviceIds),
   ]);
   if (lineupError || assignmentError) return jsonError('Could not load service lineups.', 500);
   const assignmentGroups = new Map<string, typeof assignments>();
@@ -90,7 +90,9 @@ export async function GET(request: NextRequest) {
         role: firstRelation(item.role)?.name ?? (item.is_leader ? 'Worship Leader' : 'Member'),
         instrument: firstRelation(item.instrument)?.name ?? null,
         is_leader: item.is_leader,
+        is_devotion: item.is_devotion === true,
       })),
+      devotion_name: firstRelation(people.find((item) => item.is_devotion)?.member)?.full_name,
       lineup: lineup ? { ...lineup, songs: [...(lineup.songs ?? [])].sort((a, b) => a.position - b.position) } : null,
     };
   }) });

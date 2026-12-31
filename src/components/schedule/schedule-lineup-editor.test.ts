@@ -196,7 +196,7 @@ describe('ScheduleLineupEditor', () => {
   });
 
   it('keeps the mobile gutter, shrinkable select tracks, and a fixed header/footer', () => {
-    expect(SOURCE).toContain('sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]');
+    expect(SOURCE).toContain('sm:grid-cols-4');
     expect(SOURCE).toContain('min-w-0');
     // Explicit width plus `sm:max-w-4xl`: the dialog base sets `sm:max-w-sm`,
     // so a plain `max-w-4xl` is outranked at >=640px and the panel collapses.
