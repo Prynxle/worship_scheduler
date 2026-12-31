@@ -26,8 +26,8 @@ function makeRequest(body: unknown) {
   return new NextRequest('http://localhost/api/song-lineups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
 
-function makeGetRequest(month = 4, year = 2099) {
-  return new NextRequest(`http://localhost/api/song-lineups?month=${month}&year=${year}`);
+function makeGetRequest(month = 4, year = 2099, versionsOnly = false) {
+  return new NextRequest(`http://localhost/api/song-lineups?month=${month}&year=${year}${versionsOnly ? '&versions_only=true' : ''}`);
 }
 
 /** One assigned, future-dated service. `service` is the embedded relation POST reads. */
@@ -116,6 +116,25 @@ describe('GET /api/song-lineups', () => {
     expect(services.or).toHaveBeenCalledWith(
       `availability_reset_at.is.null,date.lt.${formatLocalDate(new Date())}`,
     );
+  });
+
+  it('returns a church-scoped member schedule version snapshot without loading team details', async () => {
+    getAuthContext.mockResolvedValue(auth);
+    services.resolve({ data: [
+      { id: 'service-1', date: '2099-05-03', week_number: 1, status: 'draft', schedule_version: 7 },
+      { id: 'service-2', date: '2099-05-10', week_number: 2, status: 'published', schedule_version: 3 },
+    ], error: null });
+    assignments.resolve({ data: [{ service_id: 'service-1' }, { service_id: 'service-2' }], error: null });
+
+    const response = await GET(makeGetRequest(4, 2099, true));
+
+    expect(response.status).toBe(200);
+    expect(services.eq).toHaveBeenCalledWith('church_id', 'church-1');
+    expect(assignments.eq).toHaveBeenCalledWith('member_id', 'member-1');
+    await expect(response.json()).resolves.toEqual({ versions: [
+      { service_id: 'service-1', schedule_version: 7, status: 'draft' },
+      { service_id: 'service-2', schedule_version: 3, status: 'published' },
+    ] });
   });
 
   it('returns the assigned service team so members can see who they are serving with', async () => {
