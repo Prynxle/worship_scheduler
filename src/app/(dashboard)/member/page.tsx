@@ -18,7 +18,7 @@ import { MemberProfileCard } from '@/components/members/member-profile-card';
 import { CalendarCheck, CalendarDays, Check, Clock3, Lock, Send, X } from 'lucide-react';
 import { DashboardLoadingSkeleton, Skeleton } from '@/components/ui/loading-skeleton';
 
-type MemberInfo = { id: string; full_name: string; role: string; phone?: string | null };
+type MemberInfo = { id: string; church_id: string; full_name: string; role: string; phone?: string | null };
 type MemberProfileInfo = {
   fullName: string;
   accountRole: string;
@@ -26,8 +26,16 @@ type MemberProfileInfo = {
   instruments: string[];
 } | null;
 type MonthlySubmission = { status: 'submitted' | 'approved' | 'revision_required'; revision_note?: string | null; reviewer_name?: string; reviewed_at?: string | null; version: number };
+type ScheduleVersion = { service_id: string; schedule_version: number; status: string };
 
 const monthName = (month: number) => new Date(2024, month, 1).toLocaleString('en-US', { month: 'long' });
+
+function scheduleVersionFingerprint(versions: ScheduleVersion[]) {
+  return versions
+    .map((item) => `${item.service_id}:${item.schedule_version}:${item.status}`)
+    .sort()
+    .join('|');
+}
 
 function formatWeekRange(weekNumber: number, month: number, year: number) {
   const { start, end } = getWeekDateRange(weekNumber, month, year);
@@ -73,6 +81,8 @@ export default function MemberPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const submissionRequest = useRef(0);
   const songServicesRequest = useRef(0);
+  const songVersionRequest = useRef(0);
+  const scheduleVersionSnapshot = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -84,12 +94,12 @@ export default function MemberPage() {
       const response = await requestWithSessionRecovery('/api/auth/me', {}, data.session.access_token);
       if (!response.ok) { router.replace('/dashboard'); return; }
       const result = await response.json() as {
-        user: { member_id: string | null; role: string; member_name?: string | null; phone?: string | null };
+        user: { member_id: string | null; church_id: string; role: string; member_name?: string | null; phone?: string | null };
         profile?: { memberId: string; fullName: string; accountRole: string; ministryRoles: string[]; instruments: string[] } | null;
       };
       if (!active) return;
-      if (result.user.role !== 'member' || !result.user.member_id) { router.replace('/dashboard'); return; }
-      setMember({ id: result.user.member_id, full_name: result.user.member_name ?? 'Your profile', role: result.user.role, phone: result.user.phone });
+      if (result.user.role !== 'member' || !result.user.member_id || !result.user.church_id) { router.replace('/dashboard'); return; }
+      setMember({ id: result.user.member_id, church_id: result.user.church_id, full_name: result.user.member_name ?? 'Your profile', role: result.user.role, phone: result.user.phone });
       setProfile(result.profile ?? null);
     }).catch(() => {
       if (active) setError('Could not load your profile. Please refresh the page.');
@@ -140,14 +150,44 @@ export default function MemberPage() {
       if (!response.ok) throw new Error(result.error ?? 'Could not load song lineups.');
       if (requestId === songServicesRequest.current) {
         setSongServices(result.services ?? []);
+        scheduleVersionSnapshot.current = scheduleVersionFingerprint((result.services ?? []).map((service) => ({
+          service_id: service.service_id,
+          schedule_version: service.schedule_version ?? 0,
+          status: service.schedule_status ?? '',
+        })));
         setSongError('');
       }
     } catch (loadError) {
-      if (requestId === songServicesRequest.current) setSongError(loadError instanceof Error ? loadError.message : 'Could not load song lineups.');
+      if (requestId === songServicesRequest.current && showLoading) setSongError(loadError instanceof Error ? loadError.message : 'Could not load song lineups.');
     } finally {
       if (requestId === songServicesRequest.current) setLoadingSongs(false);
     }
   }, [member, month, year]);
+
+  const refreshSongServicesIfVersionChanged = useCallback(async () => {
+    if (!member || !navigator.onLine) return;
+    const requestId = ++songVersionRequest.current;
+    try {
+      const session = (await getSupabaseClient().auth.getSession()).data.session;
+      if (!session) return;
+      const response = await fetch(`/api/song-lineups?month=${month}&year=${year}&versions_only=true`, {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const result = await response.json() as { versions?: ScheduleVersion[]; error?: string };
+      if (!response.ok || requestId !== songVersionRequest.current) return;
+      const nextFingerprint = scheduleVersionFingerprint(result.versions ?? []);
+      const previousFingerprint = scheduleVersionSnapshot.current;
+      if (previousFingerprint === null) {
+        scheduleVersionSnapshot.current = nextFingerprint;
+      } else if (nextFingerprint !== previousFingerprint) {
+        void loadSongServices(false);
+      }
+    } catch {
+      // Realtime remains the primary path. A later version check or reconnect
+      // retries this lightweight snapshot request without hiding current data.
+    }
+  }, [member, month, year, loadSongServices]);
 
   // Refresh server state when the member or selected month changes.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -166,19 +206,71 @@ export default function MemberPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'availability_submissions', filter: `member_id=eq.${member.id}` }, () => { void loadSubmission(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'song_lineups' }, () => { void loadSongServices(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'song_lineup_songs' }, () => { void loadSongServices(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule_assignments' }, () => { void loadSongServices(); })
       .subscribe();
-    // RLS hides draft assignment rows from member Realtime subscriptions.
-    // Refresh the tenant-scoped API while visible so all coordinator-edited
-    // assignments are reflected without exposing draft rows to the browser.
-    const refreshTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void loadSongServices(false);
-    }, 5000);
     return () => {
-      window.clearInterval(refreshTimer);
       void supabase.removeChannel(channel);
     };
   }, [member, loadSubmission, loadSongServices]);
+
+  useEffect(() => {
+    if (!member) return;
+    const supabase = getSupabaseClient();
+    const topic = `church-schedule:${member.church_id}`;
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let fallbackTimer: number | null = null;
+
+    const stopFallback = () => {
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    };
+    const startFallback = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => {
+        if (document.visibilityState === 'visible') void refreshSongServicesIfVersionChanged();
+      }, 15000);
+    };
+    const refreshWhenActive = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void loadSongServices(false);
+    };
+
+    startFallback();
+    const safetyTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshSongServicesIfVersionChanged();
+    }, 60000);
+    window.addEventListener('online', refreshWhenActive);
+    document.addEventListener('visibilitychange', refreshWhenActive);
+
+    void (async () => {
+      const session = (await supabase.auth.getSession()).data.session;
+      if (!session || !active) return;
+      await supabase.realtime.setAuth(session.access_token);
+      if (!active) return;
+      channel = supabase
+        .channel(topic, { config: { private: true } })
+        .on('broadcast', { event: 'schedule_changed' }, () => { void loadSongServices(false); })
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === 'SUBSCRIBED') {
+            stopFallback();
+            // Reconcile changes that may have happened between the first GET
+            // and joining the private channel, and after automatic reconnects.
+            void loadSongServices(false);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            startFallback();
+          }
+        });
+    })().catch(() => startFallback());
+
+    return () => {
+      active = false;
+      stopFallback();
+      window.clearInterval(safetyTimer);
+      window.removeEventListener('online', refreshWhenActive);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [member, loadSongServices, refreshSongServicesIfVersionChanged]);
 
   async function submitMonth() {
     const editableWeeks = unavailableWeeks.filter((week) => !lockedWeeks.has(week));

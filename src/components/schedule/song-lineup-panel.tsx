@@ -18,6 +18,7 @@ export type ServiceTeamMember = { name: string; role: string; instrument: string
 export type SongService = {
   service_id: string; date: string; week_number: number; leader_name: string;
   instrumentalists: { name: string; instrument: string }[]; backups: string[];
+  schedule_status?: string; schedule_version?: number;
   team?: ServiceTeamMember[];
   devotion_name?: string;
   is_leader?: boolean; lineup: ServiceLineup | null;

@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const month = Number(params.get('month'));
   const year = Number(params.get('year'));
+  const versionsOnly = params.get('versions_only') === 'true';
   if (!Number.isInteger(month) || month < 0 || month > 11 || !Number.isInteger(year) || year < 2000 || year > 2100) return jsonError('Month and year are required.', 400);
 
   const admin = getAdminClient();
@@ -52,16 +53,23 @@ export async function GET(request: NextRequest) {
   // same scope every write guard and `isStaleDraft` already applies. PostgREST
   // ANDs this top-level `or` with the `.eq()`/`.neq()` filters above. The date is
   // server-generated, never client input, so it adds no injection surface.
-  let serviceQuery = admin.from('services').select('id, date, week_number, status').eq('church_id', auth.churchId).eq('month', month).eq('year', year).neq('status', 'archived').or(`availability_reset_at.is.null,date.lt.${formatLocalDate(new Date())}`);
+  let serviceQuery = admin.from('services').select('id, date, week_number, status, schedule_version').eq('church_id', auth.churchId).eq('month', month).eq('year', year).neq('status', 'archived').or(`availability_reset_at.is.null,date.lt.${formatLocalDate(new Date())}`);
   if (!isStaff(auth.role)) {
     const { data: assignments, error } = await admin.from('schedule_assignments').select('service_id').eq('member_id', auth.memberId!);
     if (error) return jsonError('Could not load your assigned services.', 500);
     const ids = [...new Set((assignments ?? []).map((item) => item.service_id))];
-    if (!ids.length) return NextResponse.json({ services: [] });
+    if (!ids.length) return NextResponse.json(versionsOnly ? { versions: [] } : { services: [] });
     serviceQuery = serviceQuery.in('id', ids);
   }
   const { data: services, error: serviceError } = await serviceQuery.order('date');
   if (serviceError) return jsonError('Could not load service lineups.', 500);
+  if (versionsOnly) {
+    return NextResponse.json({ versions: (services ?? []).map((service) => ({
+      service_id: service.id,
+      schedule_version: service.schedule_version,
+      status: service.status,
+    })) });
+  }
   if (!services?.length) return NextResponse.json({ services: [] });
   const serviceIds = services.map((service) => service.id);
   const [{ data: lineups, error: lineupError }, { data: assignments, error: assignmentError }] = await Promise.all([
@@ -81,6 +89,7 @@ export async function GET(request: NextRequest) {
       date: service.date,
       week_number: service.week_number,
       schedule_status: service.status,
+      schedule_version: service.schedule_version,
       is_leader: auth.memberId ? people.some((item) => item.member_id === auth.memberId && item.is_leader) : false,
       leader_name: firstRelation(people.find((item) => item.is_leader)?.member)?.full_name ?? 'Unassigned',
       instrumentalists: people.filter((item) => item.instrument_id).map((item) => ({ name: firstRelation(item.member)?.full_name ?? 'Unknown', instrument: firstRelation(item.instrument)?.name ?? 'Instrument' })),
