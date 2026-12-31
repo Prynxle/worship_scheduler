@@ -261,6 +261,7 @@ export function EventCalendar({ canManage, className }: { canManage: boolean; cl
               month={month}
               selectedDate={selectedDate}
               onSelectDate={selectDate}
+              constrained={isConstrained}
             />
           </CardContent>
         </Card>
